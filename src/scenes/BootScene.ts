@@ -46,6 +46,12 @@ export class BootScene extends Phaser.Scene {
     }
     a.create({ key: 'coin-spin', frames: a.generateFrameNumbers('coin', { start: 0, end: 3 }), frameRate: 8, repeat: -1 });
     a.create({ key: 'smoke', frames: a.generateFrameNumbers('smoke', { start: 0, end: 5 }), frameRate: 16 });
+    // Kleines Herz zum Aufsammeln (9x8, pixelgenau statt verkleinertem HUD-Herz)
+    const HEART = ['.oo...oo.', 'orro.orro', 'orwrrrrro', 'orrrrrrro', '.orrrrro.', '..orrro..', '...oro...', '....o....'];
+    const cv = this.textures.createCanvas('heart-small', 9, 8)!, ctx = cv.getContext();
+    const col: Record<string, string> = { o: '#3a1020', r: '#e04050', w: '#ffd0d0' };
+    HEART.forEach((row, y) => [...row].forEach((ch, x) => { if (col[ch]) { ctx.fillStyle = col[ch]; ctx.fillRect(x, y, 1, 1); } }));
+    cv.refresh();
     this.scene.start('Title');
   }
 }

@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { PLAYER } from '../config/game';
+import { PLAYER, ULTIMATE } from '../config/game';
 import { DECOS } from '../config/decos';
 import { ENEMIES } from '../config/enemies';
 import { rollChoices } from '../config/upgrades';
@@ -30,6 +30,7 @@ export class WorldScene extends Phaser.Scene {
   private spawn = new Phaser.Math.Vector2();
   private saveTimer = 0;
   private dying = false;
+  private paused = false;
   hud!: HudScene;
 
   constructor() { super('World'); }
@@ -72,6 +73,7 @@ export class WorldScene extends Phaser.Scene {
     (this.player.body as Phaser.Physics.Arcade.Body).setCollideWorldBounds(true);
     this.player.findTarget = (x, y, range) => this.nearestEnemy(x, y, range);
     this.player.spawnArrow = (x, y, a) => this.fireArrow(x, y, a);
+    this.player.spawnUltimate = (x, y, a) => this.fireUltimate(x, y, a);
 
     this.physics.add.collider(this.player, [this.collision, this.solids, this.cuttables]);
     this.physics.add.collider(this.enemies, [this.collision, this.solids, this.cuttables]);
@@ -98,9 +100,16 @@ export class WorldScene extends Phaser.Scene {
   update(_t: number, dms: number) {
     const dt = Math.min(dms / 1000, 0.05);
     this.controls.update();
-    this.player.frozen = this.hud.blocking || this.dying;
     const press = this.controls.consumeConfirm();
-    if (this.hud.blocking && (this.controls.consumeRoll() || this.controls.consumeVolley() || press)) this.hud.advance();
+    // Dialog, Truhenwahl oder Niederlage: die Welt steht still, damit niemand angreift.
+    if (this.hud.blocking) {
+      if (!this.paused) { this.paused = true; this.physics.world.pause(); this.tweens.pauseAll(); this.time.paused = true; this.anims.pauseAll(); }
+      if (this.controls.consumeRoll() || this.controls.consumeVolley() || press) this.hud.advance();
+      this.controls.consumeUlt();
+      return;
+    }
+    if (this.paused) { this.paused = false; this.physics.world.resume(); this.tweens.resumeAll(); this.time.paused = false; this.anims.resumeAll(); }
+    this.player.frozen = this.dying;
     this.player.tick(dt, this.controls);
     const p = this.player;
     for (const e of this.enemies) e.tick(dt, p.x, p.y);
@@ -220,6 +229,7 @@ export class WorldScene extends Phaser.Scene {
     for (let i = 0; i < coins; i++) this.drop('coin', e.x, e.y - 4);
     if (Math.random() < d.heartChance * luck) this.drop('heart', e.x, e.y - 4);
     if (Math.random() < State.stats.vamp) { State.hp = Math.min(State.stats.maxHp, State.hp + 2); Audio.sfx(this, 'sfx-heart', 0.4); }
+    this.gainXp(d.xp, e.x, e.y - 20);
     e.destroy();
     this.enemies = this.enemies.filter((x) => x !== e);
   }
@@ -271,9 +281,10 @@ export class WorldScene extends Phaser.Scene {
   }
 
   private drop(kind: 'coin' | 'heart', x: number, y: number) {
-    const s = this.pickups.create(x, y, kind === 'coin' ? 'coin' : 'heart', kind === 'coin' ? 0 : 4) as Phaser.Physics.Arcade.Sprite;
-    s.setData('kind', kind).setData('born', this.time.now).setDepth(y);
-    if (kind === 'coin') s.play('coin-spin'); else s.setScale(0.6);
+    const s = this.pickups.create(x, y, kind === 'coin' ? 'coin' : 'heart-small', 0) as Phaser.Physics.Arcade.Sprite;
+    // Immer ueber Gras, Bueschen und Baeumen, damit nichts versteckt liegt.
+    s.setData('kind', kind).setData('born', this.time.now).setDepth(40000);
+    if (kind === 'coin') s.play('coin-spin');
     const b = s.body as Phaser.Physics.Arcade.Body;
     b.setVelocity(Phaser.Math.Between(-50, 50), Phaser.Math.Between(-60, -20)).setDrag(160, 160);
     this.time.delayedCall(12000, () => s.active && this.tweens.add({ targets: s, alpha: 0, duration: 400, onComplete: () => s.destroy() }));
@@ -293,7 +304,44 @@ export class WorldScene extends Phaser.Scene {
     State.chests.push(c.id);
     Audio.sfx(this, 'sfx-chest', 0.5);
     const choices = rollChoices(State.ups);
-    this.time.delayedCall(350, () => this.hud.choose('Truhe geöffnet! Wähle eine Verbesserung', choices, (id) => { State.addUpgrade(id); Audio.sfx(this, 'sfx-pick', 0.5); this.persist(); }));
+    this.time.delayedCall(350, () => this.hud.choose('Truhe geöffnet!', choices, (id) => { State.addUpgrade(id); Audio.sfx(this, 'sfx-pick', 0.5); this.persist(); }));
+  }
+
+  private gainXp(n: number, x: number, y: number) {
+    this.floatText(x, y, `+${n} EP`, '#8fd0ff');
+    const lvl = State.addXp(n);
+    if (!lvl) return;
+    State.hp = State.stats.maxHp;
+    Audio.sfx(this, 'sfx-pick', 0.6);
+    this.hud.toast(lvl === ULTIMATE.level ? `Stufe ${lvl}! Ultimativer Pfeil freigeschaltet (U / Knopf „Ulti“)` : `Stufe ${lvl}! Herzen aufgefüllt`);
+    this.persist();
+  }
+
+  /** Ultimativer Pfeil: fliegt quer ueber die ganze Karte, alles auf seiner Bahn stirbt. */
+  private fireUltimate(x: number, y: number, ang: number) {
+    const cam = this.cameras.main;
+    cam.flash(150, 255, 230, 200); cam.shake(250, 0.01);
+    Audio.sfx(this, 'sfx-volley', 0.7, -600);
+    const a = this.add.image(x, y, 'arrow').setScale(3).setRotation(ang).setDepth(55000).setTint(0xffe0a0);
+    const trail = this.add.graphics().setDepth(54999);
+    const dx = Math.cos(ang), dy = Math.sin(ang), W = this.physics.world.bounds.width, H = this.physics.world.bounds.height;
+    const hit = new Set<Enemy>();
+    let px = x, py = y;
+    const ev = this.time.addEvent({ delay: 16, loop: true, callback: () => {
+      const step = ULTIMATE.speed * 0.016;
+      px += dx * step; py += dy * step;
+      a.setPosition(px, py);
+      trail.clear().lineStyle(5, 0xffe0a0, 0.25).lineBetween(x, y, px, py).lineStyle(2, 0xffffff, 0.6).lineBetween(x, y, px, py);
+      for (const e of [...this.enemies]) {
+        if (e.dead || hit.has(e)) continue;
+        if (Phaser.Math.Distance.Between(px, py, e.x, e.y - 7) < ULTIMATE.width) { hit.add(e); this.damageEnemy(e, 999, px, py, true); }
+      }
+      for (const c of this.cuttables.getChildren() as Phaser.Physics.Arcade.Image[]) if (c.active && Phaser.Math.Distance.Between(px, py, c.x, c.y) < ULTIMATE.width) this.cut(c);
+      if (px < -40 || py < -40 || px > W + 40 || py > H + 40) {
+        ev.remove(); a.destroy();
+        this.tweens.add({ targets: trail, alpha: 0, duration: 500, onComplete: () => trail.destroy() });
+      }
+    } });
   }
 
   floatText(x: number, y: number, text: string, color: string) {

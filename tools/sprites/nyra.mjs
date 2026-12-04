@@ -1,4 +1,4 @@
-// Nyra, Elfen-Waldläuferin: eigene Pixelgrafik, 16x24 pro Bild.
+// Nyra: schlichte, dunkle Figur mit Kapuzenumhang, eigene Pixelgrafik, 16x24 pro Bild.
 // Blatt-Aufbau wie die Figuren im Grafikpaket: Spalten = unten/oben/links/rechts,
 // Zeilen 0-3 = Laufen, Zeile 4 = Schuss. Ausgabe: public/assets/hero/nyra.png
 import fs from 'node:fs';
@@ -7,15 +7,14 @@ import { PNG } from 'pngjs';
 const W = 16, H = 24;
 const PAL = {
   '.': null,
-  o: '1c1424', // Umriss
-  h: '2f5a3e', l: '4f8a5c', d: '1e3a2c', // Kapuze und Umhang (Waldgrün)
-  g: 'e0b048', // Goldsaum
-  y: 'eee6c8', Y: 'b8a878', // Haar, silberblond
-  s: 'f2cdb0', S: 'd29a80', // Haut
-  e: '3ad8d0', // Augen, leuchtend türkis
-  b: '7a4a2c', B: '4a2c1c', // Leder
-  p: '3a3050', // Beinkleid
-  k: '5a3420', // Stiefel
+  o: '14101c', // Umriss
+  h: '2e2a40', l: '46405e', d: '1e1a2c', // Kapuze und Umhang
+  y: '241e30', Y: '3a3450', // Haar
+  s: 'f0d0b8', S: 'd0a890', // Haut
+  e: '2a2030', // Augen
+  b: '3a3a52', B: '2a2a3e', g: '5a5a78', // Gewand, Gürtel
+  p: '2a2436', // Beinkleid
+  k: '4a3428', // Stiefel
 };
 
 // ---------- Oberkörper (Zeilen 0-19), als Textbilder in tools/sprites/nyra/ ----------
@@ -28,7 +27,7 @@ const LEG = ['oppo', 'oppo', 'okko', 'oooo'];
 const LEG_UP = ['oppo', 'okko', 'oooo', '....'];
 const legsFront = (l, r) => [0, 1, 2, 3].map((i) => '....' + l[i] + r[i] + '....');
 const SIDE_STAND = ['........oppo....', '........oppo....', '........okkko...', '........ooooo...'];
-const SIDE_STEP = ['......oppoppo...', '.....oppo..oppo.', '.....okko..okkko', '.....oooo..ooooo'];
+const SIDE_STEP = ['.......opppo....', '......oppoppo...', '......okko.okko.', '......oooo.oooo.'];
 const SIDE_STEP2 = ['.......opppo....', '.......oppppo...', '.......okkkko...', '.......oooooo...'];
 
 /** Verschiebt Zeilen eines Bildes um dx (Saum schwingt beim Laufen). */

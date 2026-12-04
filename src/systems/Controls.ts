@@ -12,22 +12,26 @@ export class Controls {
   volley = false;
   /** Bestaetigen (Dialog weiter): jeder neue Druck auf Schiessen. */
   confirm = false;
+  /** Ultimativer Pfeil ausloesen; ultAngle = Zielrichtung (null = automatisch zielen). */
+  ult = false;
+  ultAngle: number | null = null;
   /** Vom Touch-Overlay gesetzt. */
   touchMove = new Phaser.Math.Vector2();
   touchShoot = false;
   usingTouch = false;
 
   private keys: Record<string, Phaser.Input.Keyboard.Key>;
-  private prevPad = { roll: false, volley: false, a: false };
+  private prevPad = { roll: false, volley: false, a: false, ult: false };
   private prevTouchShoot = false;
 
   constructor(private scene: Phaser.Scene) {
     const kb = scene.input.keyboard!;
-    this.keys = kb.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT,SPACE,J,K,L,SHIFT') as Record<string, Phaser.Input.Keyboard.Key>;
+    this.keys = kb.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT,SPACE,J,K,L,U,SHIFT') as Record<string, Phaser.Input.Keyboard.Key>;
     kb.on('keydown-L', () => (this.roll = true));
     kb.on('keydown-SHIFT', () => (this.roll = true));
     kb.on('keydown-K', () => (this.volley = true));
     kb.on('keydown-SPACE', () => (this.confirm = true));
+    kb.on('keydown-U', () => { this.ult = true; this.ultAngle = null; });
     kb.on('keydown-J', () => (this.confirm = true));
   }
 
@@ -47,7 +51,9 @@ export class Controls {
       if (roll && !this.prevPad.roll) this.roll = true;
       if (volley && !this.prevPad.volley) this.volley = true;
       if (pad.A && !this.prevPad.a) this.confirm = true;
-      this.prevPad = { roll: !!roll, volley: !!volley, a: !!pad.A };
+      const ult = pad.R1 > 0;
+      if (ult && !this.prevPad.ult) { this.ult = true; this.ultAngle = null; }
+      this.prevPad = { roll: !!roll, volley: !!volley, a: !!pad.A, ult };
     }
 
     if (this.touchMove.lengthSq() > 0.01) { x = this.touchMove.x; y = this.touchMove.y; }
@@ -61,6 +67,7 @@ export class Controls {
   }
 
   consumeRoll() { const r = this.roll; this.roll = false; return r; }
+  consumeUlt() { const u = this.ult; this.ult = false; return u ? { angle: this.ultAngle } : null; }
   consumeConfirm() { const c = this.confirm; this.confirm = false; return c; }
   consumeVolley() { const v = this.volley; this.volley = false; return v; }
 }

@@ -5,7 +5,7 @@ Ausbauplan: siehe Design-Dokument im Projekt („Schattenpfeil – Ausbauplan au
 
 ## Stand
 
-**Meilenstein 1, Teil 1 · Goldhainwald.** Neuer Look mit dem Ninja-Adventure-Paket, Titelbild, eine große Waldkarte mit Wegen, Teichen, Schildern und drei Truhen (je eine Verbesserung zur Wahl). Gegner: Wolf (jagt), Kobold (wirft aus der Distanz), Gnoll (stürmt nach kurzem Ausholen). Herzen in Vierteln, Gold, Energie, Speichern alle paar Sekunden.
+**Meilenstein 1, Teil 1 · Goldhainwald.** Neuer Look mit dem Ninja-Adventure-Paket, Titelbild, eine große Waldkarte mit Wegen, Teichen, Schildern und drei Truhen (je eine Verbesserung zur Wahl). Gegner: Wolf (jagt), Kobold (wirft aus der Distanz), Gnoll (stürmt nach kurzem Ausholen). Herzen in Vierteln, Gold, Energie, Erfahrung und Stufen (ab Stufe 6 der ultimative Pfeil), Speichern alle paar Sekunden. Texte (Dialoge, Truhenwahl) liegen als scharfe HTML-Ebene über dem Spiel (`src/ui/Overlay.ts`), das Spielbild wird ganzzahlig vergrößert.
 
 Als Nächstes: Teil 2 (Dorf Mondhain mit Leuten und Händler), Teil 3 (erste Höhle mit Boss Grimmzahn).
 
@@ -20,6 +20,7 @@ Als Nächstes: Teil 2 (Dorf Mondhain mit Leuten und Händler), Teil 3 (erste Hö
 | Schießen (mit Zielhilfe) | Leertaste / J halten | A / R2 | Knopf „Schuss“ halten |
 | Rolle | L / Shift | B / L1 | Knopf „Rolle“ |
 | Pfeilhagel | K | X / Y | Knopf „Hagel“ |
+| Ultimativer Pfeil (ab Stufe 6, 1× pro Minute) | U | R1 | Knopf „Ulti“ antippen oder in Zielrichtung ziehen |
 | Ton an/aus | M | – | Lautsprecher oben rechts |
 | Dialog weiter | Leertaste / Enter / E | A | Tippen |
 

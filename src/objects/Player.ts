@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { DIR_COL, PLAYER, dirFromVec, type Dir } from '../config/game';
+import { DIR_COL, PLAYER, ULTIMATE, dirFromVec, type Dir } from '../config/game';
 import type { Controls } from '../systems/Controls';
 import { State } from '../systems/State';
 import { Audio } from '../systems/Audio';
@@ -11,6 +11,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   dir: Dir = 'down';
   invuln = 0;
   shieldReady = true;
+  /** Sekunden bis der ultimative Pfeil wieder bereit ist. */
+  ultCooldown = 0;
   private shieldT = 0;
   private cooldown = 0;
   private rollT = 0;
@@ -23,6 +25,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
   findTarget: (x: number, y: number, range: number) => Phaser.Math.Vector2 | null = () => null;
   spawnArrow: (x: number, y: number, angle: number) => void = () => {};
+  spawnUltimate: (x: number, y: number, angle: number) => void = () => {};
 
   constructor(scene: Phaser.Scene, x: number, y: number) {
     super(scene, x, y, 'nyra', 0);
@@ -40,10 +43,10 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     const body = this.body as Phaser.Physics.Arcade.Body;
     const S = State.stats;
     this.energy = Math.min(PLAYER.energyMax, this.energy + S.regen * dt);
-    this.cooldown -= dt; this.shootAnim -= dt; this.invuln -= dt;
+    this.cooldown -= dt; this.shootAnim -= dt; this.invuln -= dt; this.ultCooldown = Math.max(0, this.ultCooldown - dt);
     if (S.shield && !this.shieldReady) { this.shieldT -= dt; if (this.shieldT <= 0) this.shieldReady = true; }
 
-    if (this.frozen) { body.setVelocity(0, 0); this.animate(false); this.syncParts(); c.consumeRoll(); c.consumeVolley(); return; }
+    if (this.frozen) { body.setVelocity(0, 0); this.animate(false); this.syncParts(); c.consumeRoll(); c.consumeVolley(); c.consumeUlt(); return; }
 
     if (c.consumeRoll() && !this.rolling && this.energy >= PLAYER.rollCost) {
       this.energy -= PLAYER.rollCost;
@@ -73,6 +76,15 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       for (let i = 0; i < n; i++) this.spawnArrow(this.x, this.y - 8, aimAngle + (n > 1 ? (i / (n - 1) - 0.5) * spread * (n - 1) : 0));
       Audio.sfx(this.scene, 'sfx-shoot', 0.25);
       if (aimAt) this.facing.setToPolar(aimAngle, 1);
+    }
+
+    const ult = c.consumeUlt();
+    if (ult && State.level >= ULTIMATE.level && this.ultCooldown <= 0 && !this.rolling) {
+      const a = ult.angle ?? aimAngle;
+      this.ultCooldown = ULTIMATE.cooldown;
+      this.shootAnim = 0.4;
+      this.facing.setToPolar(a, 1);
+      this.spawnUltimate(this.x, this.y - 8, a);
     }
 
     if (c.consumeVolley() && this.energy >= PLAYER.volleyCost) {

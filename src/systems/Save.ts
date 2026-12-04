@@ -9,6 +9,7 @@ export interface SaveData {
   gold: number;
   ups: string[];
   chests: string[];
+  xp?: number;
 }
 
 export const Save = {

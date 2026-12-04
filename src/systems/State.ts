@@ -1,5 +1,6 @@
 import { buildStats, type Stats } from '../config/upgrades';
 import { Save } from './Save';
+import { levelFromXp } from '../config/game';
 
 /** Spielstand, den alle Szenen teilen. */
 export const State = {
@@ -10,13 +11,15 @@ export const State = {
   gold: 0,
   ups: [] as string[],
   chests: [] as string[],
+  xp: 0,
+  get level() { return levelFromXp(State.xp).level; },
   stats: buildStats([]) as Stats,
 
-  reset() { Object.assign(State, { map: 'goldhain', x: -1, y: -1, gold: 0, ups: [], chests: [] }); State.stats = buildStats([]); State.hp = State.stats.maxHp; },
+  reset() { Object.assign(State, { map: 'goldhain', x: -1, y: -1, gold: 0, ups: [], chests: [], xp: 0 }); State.stats = buildStats([]); State.hp = State.stats.maxHp; },
   load() {
     const s = Save.load();
     if (!s) { State.reset(); return false; }
-    Object.assign(State, { map: s.map, x: s.x, y: s.y, hp: s.hp, gold: s.gold, ups: s.ups, chests: s.chests });
+    Object.assign(State, { map: s.map, x: s.x, y: s.y, hp: s.hp, gold: s.gold, ups: s.ups, chests: s.chests, xp: s.xp ?? 0 });
     State.stats = buildStats(State.ups);
     return true;
   },
@@ -26,5 +29,11 @@ export const State = {
     State.stats = buildStats(State.ups);
     State.hp = id === 'heart' ? State.stats.maxHp : Math.min(State.stats.maxHp, State.hp + State.stats.maxHp - oldMax);
   },
-  save() { Save.write({ map: State.map, x: State.x, y: State.y, hp: State.hp, gold: State.gold, ups: State.ups, chests: State.chests }); },
+  save() { Save.write({ map: State.map, x: State.x, y: State.y, hp: State.hp, gold: State.gold, ups: State.ups, chests: State.chests, xp: State.xp }); },
+  /** Erfahrung dazu; gibt die neue Stufe zurueck, wenn ein Stufenaufstieg passiert ist. */
+  addXp(n: number) {
+    const before = State.level;
+    State.xp += n;
+    return State.level > before ? State.level : 0;
+  },
 };
