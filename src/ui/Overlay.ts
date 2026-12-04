@@ -22,6 +22,8 @@ const CSS = `
   background: linear-gradient(#211b30f2, #15111ff2); border: calc(var(--u) * 1px) solid #8f7ab8; border-radius: calc(var(--u) * 4px);
   box-shadow: 0 0 0 calc(var(--u) * 1px) #0008, 0 calc(var(--u) * 2px) calc(var(--u) * 8px) #0009;
   padding: calc(var(--u) * 7px) calc(var(--u) * 10px) calc(var(--u) * 9px); font-size: calc(var(--u) * 9px); line-height: 1.4; pointer-events: auto; }
+#ui .dlg.withface { padding-left: calc(var(--u) * 54px); min-height: calc(var(--u) * 52px); }
+#ui .dlg img.face { position: absolute; left: calc(var(--u) * 8px); top: calc(var(--u) * 7px); height: calc(var(--u) * 38px); border-radius: calc(var(--u) * 3px); background: #0006; }
 #ui .dlg b { display: block; color: #ffd98a; font-size: calc(var(--u) * 9.5px); margin-bottom: calc(var(--u) * 2px); }
 #ui .dlg .more { position: absolute; right: calc(var(--u) * 7px); bottom: calc(var(--u) * 3px); color: #b8a6e0; font-size: calc(var(--u) * 7px); animation: bob .8s ease-in-out infinite; }
 @keyframes bob { 50% { transform: translateY(calc(var(--u) * 1.5px)); } }
@@ -129,12 +131,13 @@ class Overlay {
   setHud(on: boolean) { for (const el of [this.lvlEl, this.buffsEl, this.keysEl]) el.style.display = on ? '' : 'none'; }
 
   // ---------- Dialog ----------
-  dialog(text: string, onClose?: () => void) {
+  dialog(text: string, onClose?: () => void, face?: string) {
     this.closeDialog();
     const [first, ...rest] = text.split('\n');
     const title = rest.length ? first : '';
     const full = rest.length ? rest.join('\n') : first;
-    const el = this.add('dlg', `${title ? `<b>${esc(title)}</b>` : ''}<span></span><div class="more">▼</div>`);
+    const el = this.add('dlg', `${face ? `<img class="icon face" src="${face}" alt="">` : ''}${title ? `<b>${esc(title)}</b>` : ''}<span></span><div class="more">▼</div>`);
+    if (face) el.classList.add('withface');
     const body = el.querySelector('span')!;
     body.style.whiteSpace = 'pre-line';
     const d = { el, body, full, shown: 0, opened: performance.now(), timer: 0, onClose };

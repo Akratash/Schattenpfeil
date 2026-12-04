@@ -10,11 +10,13 @@ import { Player } from '../objects/Player';
 import { Enemy } from '../objects/Enemy';
 import { Boss } from '../objects/Boss';
 import { UI } from '../ui/Overlay';
+import { NPCS } from '../config/npcs';
 import { crispText } from '../systems/text';
 import type { HudScene } from './HudScene';
 
 /** Einstellungen je Karte: Musik, Titel, Stimmung. */
-const MAPS: Record<string, { music: string; title: string; sub: string; mood: 'forest' | 'cave' }> = {
+const MAPS: Record<string, { music: string; title: string; sub: string; mood: 'forest' | 'cave' | 'village' }> = {
+  mondhain: { music: 'music-mondhain', title: 'Mondhain', sub: 'Dein Heimatdorf', mood: 'village' },
   goldhain: { music: 'music-goldhain', title: 'Goldhainwald', sub: 'Land 1 von 8', mood: 'forest' },
   hoehle: { music: 'music-cave', title: 'Grimmzahns Höhle', sub: 'Boss von Land 1', mood: 'cave' },
 };
@@ -33,7 +35,9 @@ export class WorldScene extends Phaser.Scene {
   private cuttables!: Phaser.Physics.Arcade.StaticGroup;
   private softCut: Phaser.GameObjects.Image[] = [];
   private signs: { x: number; y: number; text: string; shown: boolean }[] = [];
-  private merchant?: { x: number; y: number; shown: boolean };
+  private npcs: { who: string; x: number; y: number; shown: boolean }[] = [];
+  private shrine?: { x: number; y: number; shown: boolean };
+  private questItem?: Phaser.GameObjects.Image;
   private pendingScrolls = 0;
   private chests: { sprite: Phaser.GameObjects.Sprite; id: string; open: boolean; key?: string }[] = [];
   private collision!: Phaser.Tilemaps.TilemapLayer;
@@ -61,7 +65,7 @@ export class WorldScene extends Phaser.Scene {
   constructor() { super('World'); }
 
   create() {
-    this.enemies = []; this.softCut = []; this.signs = []; this.chests = []; this.dying = false; this.merchant = undefined; this.pendingScrolls = 0;
+    this.enemies = []; this.softCut = []; this.signs = []; this.chests = []; this.dying = false; this.npcs = []; this.shrine = undefined; this.questItem = undefined; this.pendingScrolls = 0;
     this.boss = undefined; this.exits = []; this.leaving = false; this.door = undefined;
     this.gates = []; this.groupNeed = new Map(); this.blocks = []; this.plates = []; this.locks = []; this.resets = []; this.arenaGate = undefined; this.pushT = 0;
     this.hud = this.scene.get('Hud') as HudScene;
@@ -99,7 +103,9 @@ export class WorldScene extends Phaser.Scene {
       else if (o.type === 'plate') this.addPlate(o.name, o.x!, o.y!, String(prop(o, 'group')));
       else if (o.type === 'lock') this.addLock(o.name, o.x!, o.y!, Number(prop(o, 'h') ?? 3), String(prop(o, 'key')));
       else if (o.type === 'arenagate') this.arenaGate = { x: o.x!, y: o.y!, h: Number(prop(o, 'h') ?? 3) };
-      else if (o.type === 'npc') this.addMerchant(o.x!, o.y!);
+      else if (o.type === 'npc') this.addNpc(String(prop(o, 'who') ?? 'merchant'), o.x!, o.y!);
+      else if (o.type === 'shrine') this.shrine = { x: o.x!, y: o.y!, shown: false };
+      else if (o.type === 'questitem') this.addQuestItem(o.name, o.x!, o.y!);
       else if (o.type === 'enemy') {
         const kind = String(prop(o, 'kind')), count = Number(prop(o, 'count') ?? 1), rad = Number(prop(o, 'radius') ?? 30);
         for (let i = 0; i < count; i++) this.addEnemy(kind, o.x! + Phaser.Math.Between(-rad, rad), o.y! + Phaser.Math.Between(-rad / 2, rad / 2));
@@ -165,12 +171,19 @@ export class WorldScene extends Phaser.Scene {
       if (near && !s.shown) { s.shown = true; this.hud.dialog(s.text); }
       if (!near && Math.abs(s.x - p.x) + Math.abs(s.y - p.y) > 40) s.shown = false;
     }
-    const m = this.merchant;
-    if (m) {
-      const near = Math.abs(m.x - p.x) < 16 && Math.abs(m.y + 6 - p.y) < 16;
-      if (near && !m.shown) { m.shown = true; this.openShop(); }
+    for (const m of this.npcs) {
+      const near = Math.abs(m.x - p.x) < 15 && Math.abs(m.y + 6 - p.y) < 15;
+      if (near && !m.shown) { m.shown = true; this.talkTo(m.who); }
       if (!near && Math.abs(m.x - p.x) + Math.abs(m.y - p.y) > 40) m.shown = false;
     }
+    const sh = this.shrine;
+    if (sh) {
+      const near = Math.abs(sh.x - p.x) < 18 && p.y > sh.y && p.y - sh.y < 26;
+      if (near && !sh.shown) { sh.shown = true; this.useShrine(); }
+      if (!near && Math.abs(sh.x - p.x) + Math.abs(sh.y - p.y) > 50) sh.shown = false;
+    }
+    const q = this.questItem;
+    if (q?.active && Math.abs(q.x - p.x) < 10 && Math.abs(q.y - p.y + 4) < 10) this.pickQuestItem(q);
     if (!this.leaving && this.time.now - this.bornAt > 600) {
       for (const x of this.exits) if (x.zone.contains(p.x, p.y)) { this.leaveTo(x.to, x.spawn); break; }
     }
@@ -223,7 +236,7 @@ export class WorldScene extends Phaser.Scene {
     this.tweens.addCounter({ from: 0, to: 1, duration: 1800, yoyo: true, repeat: -1, onUpdate: (tw) => layer.setAlpha(0.9 + 0.1 * (tw.getValue() ?? 0)) });
   }
 
-  private addAmbience(w: number, h: number, mood: 'forest' | 'cave') {
+  private addAmbience(w: number, h: number, mood: 'forest' | 'cave' | 'village') {
     if (mood === 'cave') {
       // Dunkel, mit Staub in der Luft
       const g = this.add.graphics().setScrollFactor(0).setDepth(49000);
@@ -364,12 +377,68 @@ export class WorldScene extends Phaser.Scene {
     s.destroy();
   }
 
-  private addMerchant(x: number, y: number) {
+  private addNpc(who: string, x: number, y: number) {
     this.add.ellipse(x, y + 7, 11, 4, 0x000000, 0.3).setDepth(y);
-    this.add.sprite(x, y + 8, 'merchant', 0).setOrigin(0.5, 1).setDepth(y + 8);
+    this.add.sprite(x, y + 8, who === 'merchant' ? 'merchant' : `npc-${who}`, 0).setOrigin(0.5, 1).setDepth(y + 8);
     const z = this.solids.create(x, y + 4, undefined) as Phaser.Physics.Arcade.Image;
     z.setVisible(false).setDisplaySize(10, 6).refreshBody();
-    this.merchant = { x, y, shown: false };
+    this.npcs.push({ who, x, y, shown: false });
+  }
+
+  /** Mehrere Dialogseiten nacheinander, mit Gesicht. */
+  private talk(pages: string[], face?: string, then?: () => void) {
+    const [first, ...rest] = pages;
+    if (!first) { then?.(); return; }
+    this.hud.dialog(first, () => this.time.delayedCall(60, () => this.talk(rest, face, then)), face);
+  }
+
+  private talkTo(who: string) {
+    if (who === 'merchant') { this.openShop(); return; }
+    const def = NPCS[who]; if (!def) return;
+    const t = def.talk();
+    this.talk(t.pages, `assets/pack/actors/face-${who}.png`, () => {
+      if (t.then === 'intro') { State.flag('intro'); this.hud.toast('Ziel: Grimmzahns Höhle im Osten'); }
+      if (t.then === 'quest-ring') { State.flag('quest-ring'); this.hud.toast('Neue Aufgabe: Hildes Mondring finden'); }
+      if (t.then === 'ring-reward') {
+        State.flag('ring-done');
+        State.gold += 40;
+        Audio.sfx(this, 'sfx-powerup', 0.6);
+        this.hud.toast('+40 Gold');
+        this.time.delayedCall(400, () => this.hud.choose('Hildes Dank', rollChoices(State.ups), (id) => { State.addUpgrade(id); Audio.sfx(this, 'sfx-pick', 0.5); this.persist(); }));
+      }
+      this.persist();
+    });
+  }
+
+  private useShrine() {
+    State.hp = State.stats.maxHp;
+    this.player.energy = PLAYER.energyMax;
+    Audio.sfx(this, 'sfx-powerup', 0.6);
+    const sh = this.shrine!;
+    const p = this.add.particles(sh.x, sh.y - 6, 'fire', { frame: [0, 1, 2], tint: 0x9fd8ff, lifespan: 700, speed: { min: 10, max: 35 }, angle: { min: 240, max: 300 }, scale: { start: 0.7, end: 0 }, quantity: 14, emitting: false }).setDepth(sh.y + 40);
+    p.explode(14);
+    this.time.delayedCall(900, () => p.destroy());
+    this.persist();
+    this.hud.toast('Mondschrein: Herzen aufgefüllt, Spiel gespeichert');
+  }
+
+  private addQuestItem(id: string, x: number, y: number) {
+    if (State.has(id)) return;
+    const img = this.add.image(x, y, 'ring').setScale(0.6).setDepth(y + 4).setData('id', id);
+    this.tweens.add({ targets: img, y: y - 3, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+    const glow = this.add.ellipse(x, y + 5, 12, 5, 0xc0a0ff, 0.35).setDepth(y);
+    this.tweens.add({ targets: glow, alpha: 0.1, duration: 700, yoyo: true, repeat: -1 });
+    img.setData('glow', glow);
+    this.questItem = img;
+  }
+
+  private pickQuestItem(img: Phaser.GameObjects.Image) {
+    State.flag(img.getData('id'));
+    (img.getData('glow') as Phaser.GameObjects.Ellipse).destroy();
+    img.destroy();
+    Audio.sfx(this, 'sfx-unlock', 0.6);
+    this.persist();
+    this.hud.dialog(State.has('quest-ring') ? 'Hildes Mondring\nDa ist er! Hilde in Mondhain wird sich freuen.' : 'Ein Ring mit Mondstein\nEr sieht wertvoll aus. Vielleicht vermisst ihn jemand in Mondhain.');
   }
 
   /** Fahrender Haendler: Gold gegen Traenke, Herzstuecke und Schriftrollen. */
@@ -730,7 +799,8 @@ export class WorldScene extends Phaser.Scene {
     this.time.delayedCall(900, () => {
       Audio.music(this, 'music-victory');
       Audio.sfx(this, 'sfx-powerup', 0.7);
-      this.hud.banner('Grimmzahn besiegt!', 'Der Wald atmet auf');
+      this.hud.banner('Grimmzahn besiegt!', 'Du hast den ersten Mondsplitter!');
+      State.flag('splitter-1');
       this.addChest('truhe-grimmzahn', bx, by);
       for (const o of this.door ?? []) o.destroy();
       this.door = undefined;
@@ -744,7 +814,7 @@ export class WorldScene extends Phaser.Scene {
   }
 
   persist() {
-    if (!this.player?.active || this.dying) return;
+    if (!this.player?.active || this.dying || this.leaving) return;
     State.x = Math.round(this.player.x); State.y = Math.round(this.player.y);
     State.save();
   }

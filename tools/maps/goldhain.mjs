@@ -95,11 +95,12 @@ const px = (t) => t * 16 + 8;
 objects.push({ type: 'spawn', name: 'west', x: px(3), y: px(32) });
 objects.push({ type: 'spawn', name: 'hoehle', x: px(93), y: px(30) });
 objects.push({ type: 'exit', name: 'zur-hoehle', x: px(97), y: px(30), props: { to: 'hoehle', spawn: 'eingang', w: 24, h: 80, look: 'cave' } });
-objects.push({ type: 'npc', name: 'haendler', x: px(8), y: px(35) });
+objects.push({ type: 'exit', name: 'zum-dorf', x: px(0), y: px(32), props: { to: 'mondhain', spawn: 'ost', w: 16, h: 112 } });
+objects.push({ type: 'questitem', name: 'ring', x: px(14), y: px(52) });
 objects.push({ type: 'chest', name: 'truhe-lichtung', x: px(30), y: px(7) });
 objects.push({ type: 'chest', name: 'truhe-senke', x: px(63), y: px(57) });
 objects.push({ type: 'chest', name: 'truhe-versteck', x: px(8), y: px(55) });
-objects.push({ type: 'sign', x: px(7), y: px(29), props: { text: 'Goldhainwald\nIm Westen liegt das Dorf Mondhain.\n(Das Dorf kommt in Teil 2.)' } });
+objects.push({ type: 'sign', x: px(7), y: px(29), props: { text: 'Goldhainwald\nWesten: Dorf Mondhain\nOsten: Grimmzahns Höhle' } });
 objects.push({ type: 'sign', x: px(36), y: px(28), props: { text: 'Norden: Alte Lichtung\nSüden: Hainwald-Senke\nOsten: Grimmzahns Höhle' } });
 objects.push({ type: 'sign', x: px(87), y: px(27), props: { text: 'Grimmzahns Höhle\nHier haust Grimmzahn, der Wächter des Waldes.\nNur wer stark genug ist, kehrt zurück.' } });
 

@@ -117,7 +117,7 @@ export class HudScene extends Phaser.Scene {
   }
 
   // ---------- Texte (HTML) ----------
-  dialog(text: string) { this.releaseTouch(); UI.setTouch(null); UI.dialog(text); }
+  dialog(text: string, onClose?: () => void, face?: string) { this.releaseTouch(); UI.setTouch(null); UI.dialog(text, onClose, face); }
   advance() { UI.advance(); }
   banner(title: string, sub: string) { UI.banner(title, sub); }
   toast(text: string) { UI.toast(text); }

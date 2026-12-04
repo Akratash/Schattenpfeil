@@ -37,11 +37,15 @@ export class BootScene extends Phaser.Scene {
     this.load.image('tiles-water', P + 'tiles/water.png');
     this.load.image('tiles-nature', P + 'tiles/nature.png');
     this.load.image('tiles-element', P + 'tiles/element.png');
+    this.load.image('tiles-house', P + 'tiles/house.png');
+    this.load.image('ring', P + 'items/ring.png');
+    for (const n of ['aeltester', 'hilde', 'kind', 'jaeger', 'frau', 'bauer']) sheet(`npc-${n}`, `actors/npc-${n}.png`);
     this.load.tilemapTiledJSON('goldhain', 'maps/goldhain.json');
     this.load.tilemapTiledJSON('hoehle', 'maps/hoehle.json');
+    this.load.tilemapTiledJSON('mondhain', 'maps/mondhain.json');
     this.load.audio('music-title', P + 'music/title.ogg');
     this.load.audio('music-goldhain', P + 'music/goldhain.ogg');
-    for (const m of ['cave', 'fight', 'victory']) this.load.audio(`music-${m}`, `${P}music/${m}.ogg`);
+    for (const m of ['cave', 'fight', 'victory', 'mondhain']) this.load.audio(`music-${m}`, `${P}music/${m}.ogg`);
     for (const s of ['shoot', 'volley', 'roll', 'hit', 'hurt', 'kill', 'coin', 'heart', 'chest', 'pick', 'accept', 'text', 'gameover', 'grass', 'impact', 'impact2', 'powerup', 'fire', 'solve', 'unlock']) this.load.audio(`sfx-${s}`, `${P}sfx/${s}.wav`);
   }
 

@@ -23,7 +23,7 @@ export const State = {
   get level() { return levelFromXp(State.xp).level; },
   stats: buildStats([]) as Stats,
 
-  reset() { Object.assign(State, { map: 'goldhain', spawn: '', x: -1, y: -1, gold: 0, ups: [], chests: [], bosses: [], flags: [], xp: 0, shop: { heart: 0, scroll: 0 } }); State.recalc(); State.hp = State.stats.maxHp; },
+  reset() { Object.assign(State, { map: 'mondhain', spawn: '', x: -1, y: -1, gold: 0, ups: [], chests: [], bosses: [], flags: [], xp: 0, shop: { heart: 0, scroll: 0 } }); State.recalc(); State.hp = State.stats.maxHp; },
   load() {
     const s = Save.load();
     if (!s) { State.reset(); return false; }
