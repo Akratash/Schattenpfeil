@@ -17,6 +17,11 @@ const FILES = {
   'tiles/relief.png': 'Backgrounds/Tilesets/TilesetRelief.png',
   'tiles/house.png': 'Backgrounds/Tilesets/TilesetHouse.png',
   'tiles/dungeon.png': 'Backgrounds/Tilesets/TilesetDungeon.png',
+  'fx/fire.png': 'FX/Particle/Fire.png',
+  'items/key.png': 'Items/Treasure/GoldKey.png',
+  'sfx/fire.wav': 'Audio/Sounds/Elemental/Fire.wav',
+  'sfx/solve.wav': 'Audio/Sounds/Bonus/Bonus2.wav',
+  'sfx/unlock.wav': 'Audio/Sounds/Bonus/Gold1.wav',
   'tiles/element.png': 'Backgrounds/Tilesets/TilesetElement.png',
   // Gegner (Spalten: unten, oben, links, rechts; Zeilen: Bilder)
   'actors/wolf.png': 'Actor/Monster/Beast2/Beast2.png',

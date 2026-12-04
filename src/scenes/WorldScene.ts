@@ -35,7 +35,7 @@ export class WorldScene extends Phaser.Scene {
   private signs: { x: number; y: number; text: string; shown: boolean }[] = [];
   private merchant?: { x: number; y: number; shown: boolean };
   private pendingScrolls = 0;
-  private chests: { sprite: Phaser.GameObjects.Sprite; id: string; open: boolean }[] = [];
+  private chests: { sprite: Phaser.GameObjects.Sprite; id: string; open: boolean; key?: string }[] = [];
   private collision!: Phaser.Tilemaps.TilemapLayer;
   private spawn = new Phaser.Math.Vector2();
   private saveTimer = 0;
@@ -46,6 +46,16 @@ export class WorldScene extends Phaser.Scene {
   private bornAt = 0;
   private leaving = false;
   private door?: Phaser.GameObjects.GameObject[];
+  // Raetsel
+  private braziers!: Phaser.Physics.Arcade.StaticGroup;
+  private gates: { group: string; parts: Phaser.GameObjects.GameObject[] }[] = [];
+  private groupNeed = new Map<string, Set<string>>();
+  private blocks: { img: Phaser.GameObjects.Image; body: Phaser.Physics.Arcade.Image; tx: number; ty: number; sx: number; sy: number; group: string; moving: boolean }[] = [];
+  private resets: { x: number; y: number; on: boolean }[] = [];
+  private plates: { img: Phaser.GameObjects.Image; tx: number; ty: number; group: string }[] = [];
+  private locks: { key: string; flag: string; parts: Phaser.GameObjects.GameObject[]; x: number; y: number; h: number; told: boolean }[] = [];
+  private arenaGate?: { x: number; y: number; h: number };
+  private pushT = 0;
   hud!: HudScene;
 
   constructor() { super('World'); }
@@ -53,6 +63,7 @@ export class WorldScene extends Phaser.Scene {
   create() {
     this.enemies = []; this.softCut = []; this.signs = []; this.chests = []; this.dying = false; this.merchant = undefined; this.pendingScrolls = 0;
     this.boss = undefined; this.exits = []; this.leaving = false; this.door = undefined;
+    this.gates = []; this.groupNeed = new Map(); this.blocks = []; this.plates = []; this.locks = []; this.resets = []; this.arenaGate = undefined; this.pushT = 0;
     this.hud = this.scene.get('Hud') as HudScene;
     const map = this.make.tilemap({ key: State.map });
     const floor = map.addTilesetImage('floor', 'tiles-floor')!;
@@ -69,17 +80,25 @@ export class WorldScene extends Phaser.Scene {
     this.arrows = this.physics.add.group({ allowGravity: false });
     this.shots = this.physics.add.group({ allowGravity: false });
     this.pickups = this.physics.add.group({ allowGravity: false });
+    this.braziers = this.physics.add.staticGroup();
 
     const objects = map.getObjectLayer('Objekte')?.objects ?? [];
     const prop = (o: Phaser.Types.Tilemaps.TiledObject, n: string) => (o.properties as { name: string; value: unknown }[] | undefined)?.find((p) => p.name === n)?.value;
-    let spawnSet = false;
+    let spawnSet: false | 'first' | 'named' = false;
     for (const o of objects) {
       if (o.type === 'deco') this.addDeco(String(prop(o, 'kind')), o.x!, o.y!);
-      else if (o.type === 'spawn') { if (!spawnSet || o.name === State.spawn) { this.spawn.set(o.x!, o.y!); spawnSet = o.name === State.spawn; } }
+      else if (o.type === 'spawn') { if (!spawnSet || (State.spawn && o.name === State.spawn && spawnSet !== 'named')) { this.spawn.set(o.x!, o.y!); spawnSet = State.spawn && o.name === State.spawn ? 'named' : 'first'; } }
       else if (o.type === 'exit') this.addExit(o.x!, o.y!, Number(prop(o, 'w') ?? 16), Number(prop(o, 'h') ?? 16), String(prop(o, 'to')), String(prop(o, 'spawn') ?? ''), prop(o, 'look') === 'cave');
       else if (o.type === 'boss') this.addBoss(o.name, o.x!, o.y!);
       else if (o.type === 'sign') { this.addDeco('signpost', o.x! - 8, o.y! - 24); this.signs.push({ x: o.x!, y: o.y!, text: String(prop(o, 'text')), shown: false }); }
-      else if (o.type === 'chest') this.addChest(o.name, o.x!, o.y!);
+      else if (o.type === 'chest') this.addChest(o.name, o.x!, o.y!, prop(o, 'key') as string | undefined);
+      else if (o.type === 'brazier') this.addBrazier(o.name, o.x!, o.y!, String(prop(o, 'group')));
+      else if (o.type === 'gate') this.addGate(o.x!, o.y!, Number(prop(o, 'h') ?? 3), String(prop(o, 'group')));
+      else if (o.type === 'block') this.addBlock(o.x!, o.y!, String(prop(o, 'group')));
+      else if (o.type === 'blockreset') { this.add.image(o.x!, o.y!, 'dungeon', 12).setTint(0x80b0ff).setDepth(-5); this.resets.push({ x: o.x!, y: o.y!, on: false }); }
+      else if (o.type === 'plate') this.addPlate(o.name, o.x!, o.y!, String(prop(o, 'group')));
+      else if (o.type === 'lock') this.addLock(o.name, o.x!, o.y!, Number(prop(o, 'h') ?? 3), String(prop(o, 'key')));
+      else if (o.type === 'arenagate') this.arenaGate = { x: o.x!, y: o.y!, h: Number(prop(o, 'h') ?? 3) };
       else if (o.type === 'npc') this.addMerchant(o.x!, o.y!);
       else if (o.type === 'enemy') {
         const kind = String(prop(o, 'kind')), count = Number(prop(o, 'count') ?? 1), rad = Number(prop(o, 'radius') ?? 30);
@@ -99,6 +118,9 @@ export class WorldScene extends Phaser.Scene {
     this.physics.add.collider(this.enemies, [this.collision, this.solids, this.cuttables]);
     this.physics.add.collider(this.enemies, this.enemies);
     this.physics.add.collider(this.arrows, [this.solids], (a, b) => this.stickArrow(((a as Arrow).hitSet ? a : b) as Arrow));
+    this.physics.add.collider(this.player, this.braziers);
+    this.physics.add.collider(this.enemies, this.braziers);
+    this.physics.add.collider(this.arrows, this.braziers, (a, b) => { const ar = ((a as Arrow).hitSet ? a : b) as Arrow, z = (ar === a ? b : a) as Phaser.Physics.Arcade.Image; this.lightBrazier(z); this.stickArrow(ar); });
     this.physics.add.overlap(this.arrows, this.cuttables, (a, b) => { const ar = ((a as Arrow).hitSet ? a : b) as Arrow, c = (ar === a ? b : a) as Phaser.Physics.Arcade.Image; this.cut(c); this.stickArrow(ar); });
     this.physics.add.overlap(this.arrows, this.enemies, (a, e) => (a as Arrow).hitSet ? this.arrowHit(a as Arrow, e as Enemy) : this.arrowHit(e as Arrow, a as Enemy));
     this.physics.add.overlap(this.player, this.enemies, (_p, e) => { const en = e as Enemy; if (!en.dead && !(en instanceof Boss && en.airborne)) this.hurtPlayer(en.def.damage * (en.charging ? 1.5 : 1), en.x, en.y); });
@@ -153,6 +175,7 @@ export class WorldScene extends Phaser.Scene {
       for (const x of this.exits) if (x.zone.contains(p.x, p.y)) { this.leaveTo(x.to, x.spawn); break; }
     }
     if (this.boss && !this.boss.dead && this.boss.phase !== 'sleep') UI.setBoss('Grimmzahn', this.boss.hp / this.boss.maxHp);
+    this.updatePuzzles(dt);
     for (const c of this.chests) if (!c.open && Math.abs(c.sprite.x - p.x) < 13 && Math.abs(c.sprite.y - p.y) < 12) this.openChest(c);
     if (State.hp <= 0 && !this.dying) this.die();
     this.saveTimer += dt;
@@ -187,13 +210,13 @@ export class WorldScene extends Phaser.Scene {
     this.enemies.push(e);
   }
 
-  private addChest(id: string, x: number, y: number) {
+  private addChest(id: string, x: number, y: number, key?: string) {
     const open = State.chests.includes(id);
     const s = this.add.sprite(x, y + 4, 'chest', open ? 1 : 0).setOrigin(0.5, 1).setDepth(y + 4);
     const z = this.solids.create(x, y - 2, undefined) as Phaser.Physics.Arcade.Image;
     z.setVisible(false).setDisplaySize(14, 8).refreshBody();
     if (!open) this.tweens.add({ targets: s, y: y + 3, yoyo: true, repeat: -1, duration: 700, ease: 'Sine.InOut' });
-    this.chests.push({ sprite: s, id, open });
+    this.chests.push({ sprite: s, id, open, key });
   }
 
   private animateWater(layer: Phaser.Tilemaps.TilemapLayer) {
@@ -378,12 +401,21 @@ export class WorldScene extends Phaser.Scene {
     this.hud.choose('Schriftrolle der Kunst', rollChoices(State.ups), (id) => { State.addUpgrade(id); Audio.sfx(this, 'sfx-pick', 0.5); this.persist(); this.nextScroll(); });
   }
 
-  private openChest(c: { sprite: Phaser.GameObjects.Sprite; id: string; open: boolean }) {
+  private openChest(c: { sprite: Phaser.GameObjects.Sprite; id: string; open: boolean; key?: string }) {
     c.open = true;
     this.tweens.killTweensOf(c.sprite);
     c.sprite.setFrame(1);
     State.chests.push(c.id);
     Audio.sfx(this, 'sfx-chest', 0.5);
+    if (c.key) {
+      State.flag(`key-${c.key}`);
+      const k = this.add.image(c.sprite.x, c.sprite.y - 14, 'key').setDepth(60000);
+      this.tweens.add({ targets: k, y: k.y - 10, duration: 500, ease: 'Sine.Out', onComplete: () => this.tweens.add({ targets: k, alpha: 0, delay: 600, duration: 300, onComplete: () => k.destroy() }) });
+      Audio.sfx(this, 'sfx-unlock', 0.6);
+      this.persist();
+      this.time.delayedCall(450, () => this.hud.dialog('Großer Schlüssel\nEr öffnet die Tür zu Grimmzahns Halle.'));
+      return;
+    }
     const choices = rollChoices(State.ups);
     this.time.delayedCall(350, () => this.hud.choose('Truhe geöffnet!', choices, (id) => { State.addUpgrade(id); Audio.sfx(this, 'sfx-pick', 0.5); this.persist(); }));
   }
@@ -430,6 +462,7 @@ export class WorldScene extends Phaser.Scene {
     this.exits.push({ zone: new Phaser.Geom.Rectangle(x - w / 2, y - h / 2, w, h), to, spawn });
     if (cave) {
       // Dunkler Hoehlenmund mit Steinbogen
+      h = Math.min(h, 48);
       const g = this.add.graphics().setDepth(y - 30);
       g.fillStyle(0x3a3040).fillEllipse(x, y - 4, w + 16, h + 6);
       g.fillStyle(0x0c0812).fillEllipse(x, y - 2, w + 6, h - 4);
@@ -447,6 +480,170 @@ export class WorldScene extends Phaser.Scene {
       State.save();
       this.scene.restart();
     });
+  }
+
+  // ---------- Raetsel ----------
+  /** Senkrechte Reihe aus Kacheln mit Kollision (Gitter, Tuer). */
+  private barParts(x: number, y: number, h: number, tex: string, frame: number) {
+    const parts: Phaser.GameObjects.GameObject[] = [];
+    for (let i = 0; i < h; i++) {
+      const cy = y + (i - (h - 1) / 2) * 16;
+      parts.push(this.add.image(x, cy, tex, frame).setDepth(cy + 8));
+      const z = this.solids.create(x, cy, undefined) as Phaser.Physics.Arcade.Image;
+      z.setVisible(false).setDisplaySize(16, 16).refreshBody();
+      parts.push(z);
+    }
+    return parts;
+  }
+
+  private need(group: string, id: string) {
+    if (!this.groupNeed.has(group)) this.groupNeed.set(group, new Set());
+    this.groupNeed.get(group)!.add(id);
+  }
+
+  private progress(group: string, id: string) {
+    const set = this.groupNeed.get(group);
+    if (!set || State.has(group)) return;
+    set.delete(id);
+    if (set.size === 0) this.solve(group);
+  }
+
+  private solve(group: string) {
+    State.flag(group);
+    this.persist();
+    this.time.delayedCall(300, () => {
+      Audio.sfx(this, 'sfx-solve', 0.6);
+      this.hud.toast('Ein Gitter hebt sich!');
+      this.cameras.main.shake(150, 0.004);
+      for (const g of this.gates.filter((x) => x.group === group)) this.openParts(g.parts);
+    });
+  }
+
+  private openParts(parts: Phaser.GameObjects.GameObject[]) {
+    for (const o of parts) {
+      if (o instanceof Phaser.Physics.Arcade.Image && o.body instanceof Phaser.Physics.Arcade.StaticBody) o.destroy();
+      else this.tweens.add({ targets: o, alpha: 0, y: (o as Phaser.GameObjects.Image).y - 6, duration: 400, onComplete: () => o.destroy() });
+    }
+  }
+
+  private addGate(x: number, y: number, h: number, group: string) {
+    if (State.has(group)) return;
+    this.gates.push({ group, parts: this.barParts(x, y, h, 'element', 177) });
+  }
+
+  private addBrazier(id: string, x: number, y: number, group: string) {
+    const lit = State.has(group);
+    const img = this.add.image(x, y, 'dungeon', lit ? 26 : 38).setDepth(y + 8);
+    const z = this.braziers.create(x, y + 2, undefined) as Phaser.Physics.Arcade.Image;
+    z.setVisible(false).setDisplaySize(14, 12).refreshBody();
+    z.setData({ id, group, img, lit });
+    if (lit) this.flame(x, y);
+    else this.need(group, id);
+  }
+
+  private flame(x: number, y: number) {
+    this.add.sprite(x, y - 9, 'fire').play('fire').setDepth(y + 9);
+    const glow = this.add.ellipse(x, y, 40, 26, 0xffa040, 0.12).setDepth(y - 1);
+    this.tweens.add({ targets: glow, alpha: 0.5, duration: 400, yoyo: true, repeat: -1 });
+  }
+
+  private lightBrazier(z: Phaser.Physics.Arcade.Image) {
+    if (z.getData('lit')) return;
+    z.setData('lit', true);
+    (z.getData('img') as Phaser.GameObjects.Image).setFrame(26);
+    this.flame(z.x, z.y - 2);
+    Audio.sfx(this, 'sfx-fire', 0.6);
+    this.progress(z.getData('group'), z.getData('id'));
+  }
+
+  private addPlate(id: string, x: number, y: number, group: string) {
+    const done = State.has(group);
+    const img = this.add.image(x, y, 'dungeon', done ? 13 : 12).setDepth(-5);
+    this.plates.push({ img, tx: Math.floor(x / 16), ty: Math.floor(y / 16), group });
+    if (!done) this.need(group, id);
+    img.setData('id', id);
+  }
+
+  private addBlock(x: number, y: number, group: string) {
+    let tx = Math.floor(x / 16), ty = Math.floor(y / 16);
+    // Raetsel schon geloest: Block steht auf der Platte
+    if (State.has(group)) { const pl = this.plates.find((p) => p.group === group); if (pl) { tx = pl.tx; ty = pl.ty; } }
+    const img = this.add.image(tx * 16 + 8, ty * 16 + 8, 'dungeon', 35).setDepth(ty * 16 + 16);
+    const body = this.solids.create(tx * 16 + 8, ty * 16 + 8, undefined) as Phaser.Physics.Arcade.Image;
+    body.setVisible(false).setDisplaySize(16, 16).refreshBody();
+    this.blocks.push({ img, body, tx, ty, sx: Math.floor(x / 16), sy: Math.floor(y / 16), group, moving: false });
+  }
+
+  private addLock(id: string, x: number, y: number, h: number, key: string) {
+    const flag = `open-${id}`;
+    if (State.has(flag)) return;
+    this.locks.push({ key, flag, parts: this.barParts(x, y, h, 'dungeon', 0), x, y, h, told: false });
+  }
+
+  private tileFree(tx: number, ty: number, self: Phaser.Physics.Arcade.Image) {
+    if (this.collision.getTileAt(tx, ty)) return false;
+    const bodies = this.physics.overlapRect(tx * 16 + 2, ty * 16 + 2, 12, 12, true, true) as (Phaser.Physics.Arcade.Body | Phaser.Physics.Arcade.StaticBody)[];
+    return bodies.every((b) => !b.enable || b.gameObject === self || b.gameObject === this.player || this.pickups.contains(b.gameObject) || this.arrows.contains(b.gameObject));
+  }
+
+  private updatePuzzles(dt: number) {
+    const p = this.player, mv = this.controls.move;
+    // Steinblock schieben: gegen den Block laufen, kurz druecken
+    let pushing = false;
+    for (const b of this.blocks) {
+      if (b.moving) continue;
+      const bx = b.tx * 16, by = b.ty * 16, cy = p.y - 3;
+      let dx = 0, dy = 0;
+      if (mv.x > 0.6 && Math.abs(p.x + 5 - bx) < 3 && cy > by - 2 && cy < by + 18) dx = 1;
+      else if (mv.x < -0.6 && Math.abs(p.x - 5 - (bx + 16)) < 3 && cy > by - 2 && cy < by + 18) dx = -1;
+      else if (mv.y > 0.6 && Math.abs(p.y - by) < 3 && p.x > bx - 2 && p.x < bx + 18) dy = 1;
+      else if (mv.y < -0.6 && Math.abs(p.y - 6 - (by + 16)) < 3 && p.x > bx - 2 && p.x < bx + 18) dy = -1;
+      if (!dx && !dy) continue;
+      pushing = true;
+      this.pushT += dt;
+      if (this.pushT < 0.25) continue;
+      this.pushT = 0;
+      if (State.has(b.group) && this.plates.some((pl) => pl.group === b.group && pl.tx === b.tx && pl.ty === b.ty)) continue;
+      if (!this.tileFree(b.tx + dx, b.ty + dy, b.body)) continue;
+      b.tx += dx; b.ty += dy; b.moving = true;
+      Audio.sfx(this, 'sfx-impact2', 0.35);
+      this.tweens.add({ targets: b.img, x: b.tx * 16 + 8, y: b.ty * 16 + 8, duration: 220, onComplete: () => {
+        b.moving = false;
+        b.img.setDepth(b.ty * 16 + 16);
+        b.body.setPosition(b.tx * 16 + 8, b.ty * 16 + 8).refreshBody();
+        const pl = this.plates.find((q) => q.group === b.group && q.tx === b.tx && q.ty === b.ty);
+        if (pl && !State.has(b.group)) { pl.img.setFrame(13); Audio.sfx(this, 'sfx-impact', 0.5); this.progress(b.group, pl.img.getData('id')); }
+      } });
+    }
+    if (!pushing) this.pushT = 0;
+    // Blaue Platte: Steinblock zurueck an den Anfang
+    for (const r of this.resets) {
+      const on = Math.abs(p.x - r.x) < 8 && Math.abs(p.y - 3 - r.y) < 8;
+      if (on && !r.on) {
+        for (const b of this.blocks) {
+          if (b.moving || State.has(b.group) || (b.tx === b.sx && b.ty === b.sy)) continue;
+          if (!this.tileFree(b.sx, b.sy, b.body)) continue;
+          b.tx = b.sx; b.ty = b.sy; b.moving = true;
+          Audio.sfx(this, 'sfx-roll', 0.5, -300);
+          this.tweens.add({ targets: b.img, alpha: 0, duration: 200, yoyo: true, onYoyo: () => b.img.setPosition(b.tx * 16 + 8, b.ty * 16 + 8), onComplete: () => {
+            b.moving = false; b.img.setDepth(b.ty * 16 + 16); b.body.setPosition(b.tx * 16 + 8, b.ty * 16 + 8).refreshBody();
+          } });
+        }
+      }
+      r.on = on;
+    }
+    // Verschlossene Tuer: mit Schluessel oeffnen
+    for (const l of this.locks) {
+      if (!l.parts.length) continue;
+      const near = Math.abs(p.x - l.x) < 22 && Math.abs(p.y - 3 - l.y) < l.h * 8 + 4;
+      if (!near) { if (Math.abs(p.x - l.x) > 50) l.told = false; continue; }
+      if (State.has(`key-${l.key}`)) {
+        State.flag(l.flag); this.persist();
+        Audio.sfx(this, 'sfx-unlock', 0.7);
+        this.hud.toast('Die Tür ist offen!');
+        this.openParts(l.parts); l.parts = [];
+      } else if (!l.told) { l.told = true; this.hud.dialog('Verschlossen\nEin großes Schloss. Irgendwo in der Höhle muss der Schlüssel sein.'); }
+    }
   }
 
   // ---------- Boss ----------
@@ -493,7 +690,13 @@ export class WorldScene extends Phaser.Scene {
   private closeDoor() {
     if (this.door) return;
     this.door = [];
-    for (const x of this.exits) {
+    if (this.arenaGate) {
+      const g = this.arenaGate;
+      this.door = this.barParts(g.x, g.y, g.h, 'element', 177);
+      // Nyra soll nicht im Gitter stecken: notfalls in die Arena schieben
+      const p = this.player;
+      if (Math.abs(p.x - g.x) < 14 && Math.abs(p.y - g.y) < g.h * 8 + 8) p.body && (p.body as Phaser.Physics.Arcade.Body).reset(g.x + 18, p.y);
+    } else for (const x of this.exits) {
       for (let yy = x.zone.top; yy < x.zone.bottom; yy += 16) {
         const img = this.add.rectangle(x.zone.centerX + 8, yy + 8, 16, 16, 0x2a2232).setStrokeStyle(1, 0x4a3e58).setDepth(yy + 16);
         const z = this.solids.create(x.zone.centerX + 8, yy + 8, undefined) as Phaser.Physics.Arcade.Image;

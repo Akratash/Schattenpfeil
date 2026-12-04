@@ -34,6 +34,16 @@ clear.disc(8, 55, 2.5, 2, CLEAR);
 
 const near = (g, x, y, rad) => { for (let dy = -rad; dy <= rad; dy++) for (let dx = -rad; dx <= rad; dx++) if (g.get(x + dx, y + dy)) return true; return false; };
 
+// Unsichtbare Wand im Waldrand, damit niemand zwischen den Baeumen hindurch aus der Karte laeuft.
+// Offen bleiben nur der Weg nach Westen und der Gang zum Hoehleneingang.
+function wall(x, y) {
+  const edge = Math.min(x, y, W - 1 - x, H - 1 - y);
+  if (edge >= 3) return false;
+  if (x < 7 && y > 28 && y < 36) return false;
+  if (x > 85 && x < 98 && y > 27 && y < 33) return false;
+  return true;
+}
+
 // Bodenkacheln
 const FLOOR = 1, WATERGID = 1 + 22 * 26;
 const fgid = (tx, ty) => FLOOR + ty * 22 + tx;
@@ -46,7 +56,7 @@ for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
   else if (hash(x, y, 5) < 0.16) t = grassVar[Math.floor(hash(x, y, 6) * grassVar.length)];
   ground.push(fgid(t[0], t[1]));
   if (water.get(x, y)) { const wt = autotile(water, WATER, x, y, 0, 6); waterL.push(wgid(wt[0], wt[1])); coll.push(fgid(0, 12)); }
-  else { waterL.push(0); coll.push(0); }
+  else { waterL.push(0); coll.push(wall(x, y) ? fgid(0, 12) : 0); }
 }
 
 // Objekte
@@ -69,12 +79,12 @@ for (let y = -1; y < H; y += 2) for (let x = -1; x < W; x += 2) {
   deco(TREES[Math.floor(hash(jx, y, 32) * TREES.length)], jx, y, 2, 2);
 }
 // Höhleneingang im Osten: Felsen rahmen die Öffnung ein
-[[93, 25], [95, 26], [93, 33], [95, 32]].forEach(([x, y]) => deco('rock_grey', x, y, 2, 2));
+[[93, 25], [95, 26], [97, 26], [93, 33], [95, 32], [97, 32]].forEach(([x, y]) => deco('rock_grey', x, y, 2, 2));
 
 // Kleinkram auf freiem Gras
 const SMALL = [['bush', 0.018], ['bush2', 0.01], ['bush3', 0.008], ['tallgrass', 0.03], ['tallgrass2', 0.02], ['flower_sun', 0.006], ['flower_red', 0.006], ['flower_white', 0.008], ['clover', 0.01], ['rock', 0.004], ['stone', 0.004], ['stump', 0.004], ['log', 0.002]];
 for (let y = 2; y < H - 2; y++) for (let x = 2; x < W - 2; x++) {
-  if (occ.get(x, y) || dirt.get(x, y) || water.get(x, y) || near(dirt, x, y, 0) || Math.hypot(x - 5, y - 32) < 5) continue;
+  if (occ.get(x, y) || dirt.get(x, y) || water.get(x, y) || near(dirt, x, y, 0) || Math.hypot(x - 5, y - 32) < 5 || (x > 94 && y > 26 && y < 34)) continue;
   const roll = hash(x, y, 77); let acc = 0;
   for (const [kind, p] of SMALL) { acc += p; if (roll < acc) { if (clear.get(x, y) && !kind.startsWith('flower') && !kind.startsWith('tall')) break; deco(kind, x, y); break; } }
 }
@@ -84,7 +94,7 @@ deco('oak', 26, 12, 2, 2); deco('oak', 35, 6, 2, 2); deco('stump_big', 66, 53, 2
 const px = (t) => t * 16 + 8;
 objects.push({ type: 'spawn', name: 'west', x: px(3), y: px(32) });
 objects.push({ type: 'spawn', name: 'hoehle', x: px(93), y: px(30) });
-objects.push({ type: 'exit', name: 'zur-hoehle', x: px(97), y: px(30), props: { to: 'hoehle', spawn: 'eingang', w: 24, h: 48, look: 'cave' } });
+objects.push({ type: 'exit', name: 'zur-hoehle', x: px(97), y: px(30), props: { to: 'hoehle', spawn: 'eingang', w: 24, h: 80, look: 'cave' } });
 objects.push({ type: 'npc', name: 'haendler', x: px(8), y: px(35) });
 objects.push({ type: 'chest', name: 'truhe-lichtung', x: px(30), y: px(7) });
 objects.push({ type: 'chest', name: 'truhe-senke', x: px(63), y: px(57) });

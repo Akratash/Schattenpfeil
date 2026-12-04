@@ -11,6 +11,7 @@ export interface SaveData {
   chests: string[];
   xp?: number;
   bosses?: string[];
+  flags?: string[];
   spawn?: string;
   shop?: { heart: number; scroll: number };
 }

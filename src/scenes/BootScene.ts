@@ -23,6 +23,10 @@ export class BootScene extends Phaser.Scene {
     this.load.image('arrow', P + 'items/arrow.png');
     this.load.image('bow', P + 'items/bow.png');
     sheet('chest', 'items/chest.png');
+    sheet('dungeon', 'tiles/dungeon.png');
+    sheet('element', 'tiles/element.png');
+    sheet('fire', 'fx/fire.png', 12, 12);
+    this.load.image('key', P + 'items/key.png');
     sheet('coin', 'items/coin.png', 10, 10);
     sheet('heart', 'items/heart.png');
     sheet('smoke', 'fx/smoke.png', 32, 32);
@@ -38,7 +42,7 @@ export class BootScene extends Phaser.Scene {
     this.load.audio('music-title', P + 'music/title.ogg');
     this.load.audio('music-goldhain', P + 'music/goldhain.ogg');
     for (const m of ['cave', 'fight', 'victory']) this.load.audio(`music-${m}`, `${P}music/${m}.ogg`);
-    for (const s of ['shoot', 'volley', 'roll', 'hit', 'hurt', 'kill', 'coin', 'heart', 'chest', 'pick', 'accept', 'text', 'gameover', 'grass', 'impact', 'impact2', 'powerup']) this.load.audio(`sfx-${s}`, `${P}sfx/${s}.wav`);
+    for (const s of ['shoot', 'volley', 'roll', 'hit', 'hurt', 'kill', 'coin', 'heart', 'chest', 'pick', 'accept', 'text', 'gameover', 'grass', 'impact', 'impact2', 'powerup', 'fire', 'solve', 'unlock']) this.load.audio(`sfx-${s}`, `${P}sfx/${s}.wav`);
   }
 
   create() {
@@ -53,6 +57,7 @@ export class BootScene extends Phaser.Scene {
     a.create({ key: 'boss-roar', frames: a.generateFrameNumbers('boss-charge', { frames: [0, 1, 0, 1, 0, 1] }), frameRate: 12, repeat: -1 });
     a.create({ key: 'boss-attack', frames: a.generateFrameNumbers('boss-attack', { start: 0, end: 3 }), frameRate: 10 });
     a.create({ key: 'boss-jump', frames: a.generateFrameNumbers('boss-jump', { start: 0, end: 4 }), frameRate: 7 });
+    a.create({ key: 'fire', frames: a.generateFrameNumbers('fire', { start: 0, end: 7 }), frameRate: 12, repeat: -1 });
     a.create({ key: 'coin-spin', frames: a.generateFrameNumbers('coin', { start: 0, end: 3 }), frameRate: 8, repeat: -1 });
     a.create({ key: 'smoke', frames: a.generateFrameNumbers('smoke', { start: 0, end: 5 }), frameRate: 16 });
     // Kleines Herz zum Aufsammeln (9x8, pixelgenau statt verkleinertem HUD-Herz)
