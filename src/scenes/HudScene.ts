@@ -49,7 +49,6 @@ export class HudScene extends Phaser.Scene {
     this.buffKey = '';
     UI.reset(); UI.setHud(true);
     UI.onType = () => Audio.sfx(this, 'sfx-text', 0.12);
-    Audio.addMuteButton(this);
 
     this.input.on('pointerdown', (p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => { if (!over.length) this.onDown(p); });
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => this.onMove(p));
@@ -88,7 +87,7 @@ export class HudScene extends Phaser.Scene {
     }
 
     const touch = this.world.controls.usingTouch;
-    UI.setKeys('WASD laufen · Leertaste schießen · K Hagel · L Rolle · U Ulti · M Ton', !touch && !this.blocking && this.time.now < this.keyHintUntil);
+    UI.setKeys('WASD laufen · Leertaste schießen · K Hagel · L Rolle · U Ulti', !touch && !this.blocking && this.time.now < this.keyHintUntil);
     const t = this.touch.clear();
     if (!touch || this.blocking) { UI.setTouch(null); return; }
     const c = this.world.controls;

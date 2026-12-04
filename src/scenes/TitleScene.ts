@@ -3,6 +3,7 @@ import { State } from '../systems/State';
 import { Save } from '../systems/Save';
 import { Audio } from '../systems/Audio';
 import { crispText } from '../systems/text';
+import { UI } from '../ui/Overlay';
 
 export class TitleScene extends Phaser.Scene {
   constructor() { super('Title'); }
@@ -28,7 +29,7 @@ export class TitleScene extends Phaser.Scene {
     this.add.ellipse(w / 2, 127, 30, 8, 0x000000, 0.35).setDepth(-1);
 
     const hasSave = !!Save.load();
-    const opts = hasSave ? ['Weiterspielen', 'Neues Abenteuer'] : ['Neues Abenteuer'];
+    const opts = hasSave ? ['Weiterspielen', 'Neues Abenteuer', 'Optionen'] : ['Neues Abenteuer', 'Optionen'];
     let sel = 0;
     const texts = opts.map((o, i) => crispText(this, w / 2, 148 + i * 16, o, { fontSize: '8px', color: '#ffe9a0', stroke: '#2a1a10', strokeThickness: 2 }).setOrigin(0.5).setInteractive({ useHandCursor: true }));
     const cursor = crispText(this, 0, 0, '>', { fontSize: '8px', color: '#ffe070' }).setOrigin(1, 0.5);
@@ -37,22 +38,27 @@ export class TitleScene extends Phaser.Scene {
     crispText(this, w / 2, h - 8, 'Meilenstein 1 · Teil 1   Grafik und Musik: Pixel-boy & AAA (CC0)', { fontSize: '8px', color: '#6a6488' }).setOrigin(0.5, 1).setDepth(5);
 
     let started = false;
+    let inOptions = false;
     const start = (i: number) => {
-      if (started) return; started = true;
+      if (started || inOptions) return;
+      if (opts[i] === 'Optionen') {
+        inOptions = true;
+        Audio.sfx(this, 'sfx-accept', 0.5);
+        UI.options(Audio.vol, (k, v) => { Audio.setVolume(k, v); if (k === 'sfx') Audio.sfx(this, 'sfx-coin', 0.4); }, () => this.time.delayedCall(150, () => (inOptions = false)));
+        return;
+      }
+      started = true;
       Audio.sfx(this, 'sfx-accept', 0.5);
       if (opts[i] === 'Neues Abenteuer') { Save.clear(); State.reset(); } else State.load();
       this.cameras.main.fadeOut(400, 0, 0, 0);
       this.cameras.main.once('camerafadeoutcomplete', () => { this.scene.start('Hud'); this.scene.start('World'); this.scene.bringToTop('Hud'); });
     };
     texts.forEach((t, i) => { t.on('pointerover', () => { sel = i; hl(); }); t.on('pointerup', () => start(i)); });
-    Audio.addMuteButton(this);
-    // Nur eine Wahl: Tippen irgendwo startet (am Handy angenehmer).
-    this.input.on('pointerup', (_p: unknown, over: unknown[]) => { if (!over.length && opts.length === 1) start(0); });
     const kb = this.input.keyboard!;
-    kb.on('keydown-UP', () => { sel = (sel + opts.length - 1) % opts.length; hl(); });
-    kb.on('keydown-DOWN', () => { sel = (sel + 1) % opts.length; hl(); });
-    kb.on('keydown-W', () => { sel = (sel + opts.length - 1) % opts.length; hl(); });
-    kb.on('keydown-S', () => { sel = (sel + 1) % opts.length; hl(); });
+    kb.on('keydown-UP', () => { if (inOptions) return; sel = (sel + opts.length - 1) % opts.length; hl(); });
+    kb.on('keydown-DOWN', () => { if (inOptions) return; sel = (sel + 1) % opts.length; hl(); });
+    kb.on('keydown-W', () => { if (inOptions) return; sel = (sel + opts.length - 1) % opts.length; hl(); });
+    kb.on('keydown-S', () => { if (inOptions) return; sel = (sel + 1) % opts.length; hl(); });
     kb.on('keydown-ENTER', () => start(sel));
     kb.on('keydown-SPACE', () => start(sel));
     this.input.gamepad?.on('down', (_p: unknown, b: Phaser.Input.Gamepad.Button) => { if (b.index === 0) start(sel); if (b.index === 12) { sel = 0; hl(); } if (b.index === 13) { sel = opts.length - 1; hl(); } });

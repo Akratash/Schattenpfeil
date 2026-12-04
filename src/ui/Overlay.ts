@@ -60,9 +60,13 @@ const CSS = `
 #ui .boss b { font-size: calc(var(--u) * 8px); color: #ffd0b0; letter-spacing: .05em; }
 #ui .boss .bar { margin-top: calc(var(--u) * 2px); height: calc(var(--u) * 6px); background: #1a0e14d0; border: calc(var(--u) * 1px) solid #000; border-radius: calc(var(--u) * 2px); overflow: hidden; box-shadow: 0 0 0 calc(var(--u) * .6px) #a06060; }
 #ui .boss .bar i { display: block; height: 100%; background: linear-gradient(#ff7060, #b02030); transition: width .15s; }
-#mute { position: absolute; right: calc(var(--u) * 4px); top: calc(var(--u) * 3px); width: calc(var(--u) * 16px); height: calc(var(--u) * 16px);
-  padding: calc(var(--u) * 3px); border: 0; border-radius: 50%; background: #0007; pointer-events: auto; cursor: pointer; z-index: 10; touch-action: none; }
-#mute::after { content: ''; position: absolute; inset: calc(var(--u) * -6px); }
+#ui .opts { display: flex; flex-direction: column; gap: calc(var(--u) * 9px); width: calc(var(--u) * 210px); margin-top: calc(var(--u) * 6px); }
+#ui .opt { display: grid; grid-template-columns: calc(var(--u) * 62px) 1fr calc(var(--u) * 30px); align-items: center; gap: calc(var(--u) * 6px);
+  padding: calc(var(--u) * 5px) calc(var(--u) * 7px); border-radius: calc(var(--u) * 4px); border: calc(var(--u) * 1px) solid transparent; }
+#ui .opt.sel { border-color: #ffd98a; background: #ffffff0d; }
+#ui .opt label { font-size: calc(var(--u) * 9px); font-weight: bold; }
+#ui .opt output { font-size: calc(var(--u) * 8px); color: #ffd98a; text-align: right; }
+#ui .opt input { width: 100%; accent-color: #ffd98a; height: calc(var(--u) * 10px); margin: 0; touch-action: none; }
 #ui .over { position: absolute; inset: 0; background: #000; opacity: 0; transition: opacity .9s; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: auto; }
 #ui .over h2 { margin: 0; font-size: calc(var(--u) * 16px); color: #e0606a; }
 #ui .over div { font-size: calc(var(--u) * 8px); color: #c8c0e0; margin-top: calc(var(--u) * 4px); }
@@ -208,6 +212,44 @@ class Overlay {
     const close = () => { if (performance.now() - opened < 400) return; veil.remove(); this.picker = undefined; onClose(); };
     (veil.querySelector('.ok') as HTMLElement).addEventListener('pointerdown', (e) => { e.stopPropagation(); close(); });
     veil.addEventListener('pointerdown', (e) => e.stopPropagation());
+    this.picker = { advance: close };
+  }
+
+  // ---------- Optionen ----------
+  /** Lautstaerke-Regler (0-100 %). Tastatur: hoch/runter waehlen, links/rechts aendern, Enter/Esc zurueck. */
+  options(values: { music: number; sfx: number }, onChange: (kind: 'music' | 'sfx', v: number) => void, onClose: () => void) {
+    const rows: { id: 'music' | 'sfx'; name: string }[] = [{ id: 'music', name: 'Musik' }, { id: 'sfx', name: 'Effekte' }];
+    const veil = this.add('veil', `<h2>Optionen</h2><div class="sub">Lautstärke</div><div class="opts">${rows.map((r) =>
+      `<div class="opt" data-id="${r.id}"><label>${r.name}</label><input type="range" min="0" max="100" step="5" value="${Math.round(values[r.id] * 100)}"><output>${Math.round(values[r.id] * 100)} %</output></div>`).join('')}</div>
+      <button class="ok">Zurück</button><div class="hint">Regler ziehen · Tastatur: ↑ ↓ wählen, ← → ändern, Enter zurück</div>`);
+    let sel = 0;
+    const els = Array.from(veil.querySelectorAll<HTMLDivElement>('.opt'));
+    const set = (i: number, v: number) => {
+      const inp = els[i].querySelector('input')!, out = els[i].querySelector('output')!;
+      v = Math.max(0, Math.min(100, Math.round(v / 5) * 5));
+      inp.value = String(v); out.textContent = `${v} %`;
+      onChange(rows[i].id, v / 100);
+    };
+    const hl = () => els.forEach((e, i) => e.classList.toggle('sel', i === sel));
+    els.forEach((e, i) => {
+      const inp = e.querySelector('input')!;
+      inp.addEventListener('input', () => { sel = i; hl(); set(i, Number(inp.value)); });
+      e.addEventListener('pointerdown', () => { sel = i; hl(); });
+    });
+    hl();
+    const close = () => { window.removeEventListener('keydown', key, true); veil.remove(); this.picker = undefined; onClose(); };
+    const key = (ev: KeyboardEvent) => {
+      const k = ev.key;
+      if (k === 'ArrowUp' || k === 'w' || k === 'W') { sel = (sel + els.length - 1) % els.length; hl(); }
+      else if (k === 'ArrowDown' || k === 's' || k === 'S') { sel = (sel + 1) % els.length; hl(); }
+      else if (k === 'ArrowLeft' || k === 'a' || k === 'A') set(sel, Number(els[sel].querySelector('input')!.value) - 10);
+      else if (k === 'ArrowRight' || k === 'd' || k === 'D') set(sel, Number(els[sel].querySelector('input')!.value) + 10);
+      else if (k === 'Enter' || k === 'Escape' || k === ' ') close();
+      else return;
+      ev.preventDefault(); ev.stopImmediatePropagation();
+    };
+    window.addEventListener('keydown', key, true);
+    (veil.querySelector('.ok') as HTMLButtonElement).onclick = close;
     this.picker = { advance: close };
   }
 
