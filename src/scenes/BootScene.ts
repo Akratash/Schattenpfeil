@@ -46,7 +46,7 @@ export class BootScene extends Phaser.Scene {
     this.load.audio('music-title', P + 'music/title.ogg');
     this.load.audio('music-goldhain', P + 'music/goldhain.ogg');
     for (const m of ['cave', 'fight', 'victory', 'mondhain']) this.load.audio(`music-${m}`, `${P}music/${m}.ogg`);
-    for (const s of ['shoot', 'volley', 'roll', 'hit', 'hurt', 'kill', 'coin', 'heart', 'chest', 'pick', 'accept', 'text', 'gameover', 'grass', 'impact', 'impact2', 'powerup', 'fire', 'solve', 'unlock']) this.load.audio(`sfx-${s}`, `${P}sfx/${s}.wav`);
+    for (const s of ['shoot', 'volley', 'roll', 'hit', 'hurt', 'kill', 'coin', 'heart', 'chest', 'pick', 'accept', 'text', 'gameover', 'grass', 'impact', 'impact2', 'powerup', 'fire', 'solve', 'unlock']) this.load.audio(`sfx-${s}`, `${P}sfx/${s}.ogg`);
   }
 
   create() {

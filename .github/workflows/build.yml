@@ -31,6 +31,8 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -63,3 +65,22 @@ jobs:
           gh release delete test --yes --cleanup-tag --repo "$GITHUB_REPOSITORY" || true
           gh release create test schattenpfeil.apk --repo "$GITHUB_REPOSITORY" --prerelease --target "$SHA" \
             --title "Testversion" --notes "Neueste Test-APK (Stand ${SHA::7}). Herunterladen: schattenpfeil.apk unten, auf dem Handy öffnen und installieren."
+      # Neue APK automatisch in einen Discord-Kanal schicken. Dafuer im Repository das Secret
+      # DISCORD_WEBHOOK anlegen (Discord: Kanal-Einstellungen > Integrationen > Webhooks).
+      - name: An Discord schicken
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ -z "$DISCORD_WEBHOOK" ]; then echo "Kein DISCORD_WEBHOOK gesetzt, uebersprungen."; exit 0; fi
+          MSG=$(git log -1 --pretty=%s 2>/dev/null || echo "Neue Version")
+          SIZE=$(stat -c %s schattenpfeil.apk)
+          TEXT="🏹 **Neue Testversion von Schattenpfeil** (${SHA::7})\n${MSG}\nAPK antippen, herunterladen und installieren."
+          if [ "$SIZE" -lt 10000000 ]; then
+            jq -n --arg t "$(printf "$TEXT")" '{content: $t}' > payload.json
+            curl -sf -F "payload_json=<payload.json" -F "files[0]=@schattenpfeil.apk" "$DISCORD_WEBHOOK" > /dev/null && exit 0
+          fi
+          jq -n --arg t "$(printf "$TEXT")\n(Datei zu groß für Discord, Download: $RUN_URL)" '{content: $t}' > payload.json
+          curl -sf -H "Content-Type: application/json" -d @payload.json "$DISCORD_WEBHOOK" > /dev/null
