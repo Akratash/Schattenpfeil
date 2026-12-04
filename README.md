@@ -5,7 +5,9 @@ Ausbauplan: siehe Design-Dokument im Projekt („Schattenpfeil – Ausbauplan au
 
 ## Stand
 
-**Meilenstein 0 · Fundament.** Nyra läuft und schießt auf einer Testkarte. Noch keine echten Gegner, keine Story, Platzhalter-Grafik.
+**Meilenstein 1, Teil 1 · Goldhainwald.** Neuer Look mit dem Ninja-Adventure-Paket, Titelbild, eine große Waldkarte mit Wegen, Teichen, Schildern und drei Truhen (je eine Verbesserung zur Wahl). Gegner: Wolf (jagt), Kobold (wirft aus der Distanz), Gnoll (stürmt nach kurzem Ausholen). Herzen in Vierteln, Gold, Energie, Speichern alle paar Sekunden.
+
+Als Nächstes: Teil 2 (Dorf Mondhain mit Leuten und Händler), Teil 3 (erste Höhle mit Boss Grimmzahn).
 
 ## Spielen
 
@@ -18,6 +20,7 @@ Ausbauplan: siehe Design-Dokument im Projekt („Schattenpfeil – Ausbauplan au
 | Schießen (mit Zielhilfe) | Leertaste / J halten | A / R2 | Knopf „Schuss“ halten |
 | Rolle | L / Shift | B / L1 | Knopf „Rolle“ |
 | Pfeilhagel | K | X / Y | Knopf „Hagel“ |
+| Dialog weiter | Leertaste / Enter / E | A | Tippen |
 
 ## Entwickeln
 
@@ -36,14 +39,16 @@ APK lokal bauen (braucht Android SDK und Java 21): `npm run android:sync`, danac
 | Ordner | Inhalt |
 | --- | --- |
 | `src/scenes/` | Szenen: Laden, Titel, Welt, Anzeige (HUD und Touch) |
-| `src/objects/` | Spielfiguren: Nyra, Übungspuppe |
+| `src/objects/` | Spielfiguren: Nyra, Gegner |
 | `src/systems/` | Steuerung (Tastatur, Gamepad, Touch), Speichern, Text |
-| `src/config/` | Grundwerte wie Tempo, Schaden, Energie |
-| `tools/` | Asset-Pipeline: erzeugt Spritesheets, Tilesets und Testkarte (`npm run assets`) |
-| `public/assets/` | Erzeugte und eingebundene Grafiken, Karten, später Musik |
+| `src/config/` | Grundwerte, Gegner, Verbesserungen, Deko-Objekte |
+| `tools/` | `import-pack.mjs` holt die benötigten Dateien aus dem Grafikpaket, `maps/*.mjs` erzeugen die Karten (`npm run assets`) |
+| `public/assets/` | Grafiken, Musik, Sounds (`pack/`) und Karten (`maps/`) |
 | `data/` | Ab Meilenstein 1: Gegner, Gegenstände, Dialoge als JSON |
 | `docs/` | Anleitungen und Credits |
 | `original/` | Schattenpfeil v1 zum Vergleich |
 | `android/` | Android-Projekt (Capacitor) |
 
-Karten werden mit [Tiled](https://www.mapeditor.org/) bearbeitet: `public/assets/maps/*.json` öffnen. Ebenen: `Boden`, `Hindernisse` (Kacheln mit Eigenschaft `collides`), `Objekte` (Startpunkt, Puppen, Schilder).
+Karten sind Tiled-JSON und lassen sich mit [Tiled](https://www.mapeditor.org/) ansehen. Sie werden aber per Skript erzeugt (`tools/maps/`), Änderungen also dort machen. Ebenen: `Boden`, `Wasser`, `Kollision`, `Objekte` (Startpunkt, Deko, Truhen, Schilder, Gegnerzonen).
+
+Grafikpaket neu einlesen (nur nötig, wenn weitere Dateien gebraucht werden): Paket von itch.io laden, entpacken, dann `node tools/import-pack.mjs "<Pfad>/Ninja Adventure - Asset Pack"`.

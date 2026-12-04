@@ -1,22 +1,27 @@
-/** Grundwerte des Spiels. Inhalte (Gegner, Gegenstaende) kommen spaeter nach data/. */
+/** Grundwerte des Spiels. Kampfwerte, die Verbesserungen aendern, stehen in config/upgrades.ts. */
 export const VIEW_W = 384;
 export const VIEW_H = 216;
 export const TILE = 16;
 
 export const PLAYER = {
-  speed: 86,
-  maxHp: 8,
   energyMax: 100,
-  energyRegen: 16,
-  shootCooldown: 0.42,
-  arrowSpeed: 260,
-  arrowDamage: 2,
+  arrowSpeed: 250,
+  arrowLife: 0.8,
   autoAimRange: 150,
   rollCost: 25,
-  rollSpeed: 260,
+  rollSpeed: 250,
   rollTime: 0.22,
   volleyCost: 40,
-  volleyArrows: 5,
+  hurtInvuln: 1.0,
 } as const;
 
 export const SAVE_KEY = 'schattenpfeil-v2';
+
+/** Spalten im Figuren-Spritesheet des Grafikpakets. */
+export const DIR_COL = { down: 0, up: 1, left: 2, right: 3 } as const;
+export type Dir = keyof typeof DIR_COL;
+
+export function dirFromVec(x: number, y: number): Dir {
+  if (Math.abs(x) > Math.abs(y)) return x < 0 ? 'left' : 'right';
+  return y < 0 ? 'up' : 'down';
+}
