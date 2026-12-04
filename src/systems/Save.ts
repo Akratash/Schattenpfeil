@@ -10,6 +10,9 @@ export interface SaveData {
   ups: string[];
   chests: string[];
   xp?: number;
+  bosses?: string[];
+  spawn?: string;
+  shop?: { heart: number; scroll: number };
 }
 
 export const Save = {

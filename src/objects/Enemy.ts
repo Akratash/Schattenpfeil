@@ -18,8 +18,8 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
   private knock = new Phaser.Math.Vector2();
   private chargeDir = new Phaser.Math.Vector2();
   private shotT = 1 + Math.random() * 2;
-  private poisonTick = 0;
-  private shadow: Phaser.GameObjects.Ellipse;
+  protected poisonTick = 0;
+  protected shadow: Phaser.GameObjects.Ellipse;
 
   /** Wird von der Welt gesetzt. */
   throwAt: (e: Enemy, tx: number, ty: number) => void = () => {};

@@ -8,8 +8,16 @@ import { State } from '../systems/State';
 import { Audio } from '../systems/Audio';
 import { Player } from '../objects/Player';
 import { Enemy } from '../objects/Enemy';
+import { Boss } from '../objects/Boss';
+import { UI } from '../ui/Overlay';
 import { crispText } from '../systems/text';
 import type { HudScene } from './HudScene';
+
+/** Einstellungen je Karte: Musik, Titel, Stimmung. */
+const MAPS: Record<string, { music: string; title: string; sub: string; mood: 'forest' | 'cave' }> = {
+  goldhain: { music: 'music-goldhain', title: 'Goldhainwald', sub: 'Land 1 von 8', mood: 'forest' },
+  hoehle: { music: 'music-cave', title: 'Grimmzahns Höhle', sub: 'Boss von Land 1', mood: 'cave' },
+};
 
 interface Arrow extends Phaser.Physics.Arcade.Image { pierce: number; hitSet: Set<Enemy> }
 
@@ -25,18 +33,26 @@ export class WorldScene extends Phaser.Scene {
   private cuttables!: Phaser.Physics.Arcade.StaticGroup;
   private softCut: Phaser.GameObjects.Image[] = [];
   private signs: { x: number; y: number; text: string; shown: boolean }[] = [];
+  private merchant?: { x: number; y: number; shown: boolean };
+  private pendingScrolls = 0;
   private chests: { sprite: Phaser.GameObjects.Sprite; id: string; open: boolean }[] = [];
   private collision!: Phaser.Tilemaps.TilemapLayer;
   private spawn = new Phaser.Math.Vector2();
   private saveTimer = 0;
   private dying = false;
   private paused = false;
+  private boss?: Boss;
+  private exits: { zone: Phaser.Geom.Rectangle; to: string; spawn: string }[] = [];
+  private bornAt = 0;
+  private leaving = false;
+  private door?: Phaser.GameObjects.GameObject[];
   hud!: HudScene;
 
   constructor() { super('World'); }
 
   create() {
-    this.enemies = []; this.softCut = []; this.signs = []; this.chests = []; this.dying = false;
+    this.enemies = []; this.softCut = []; this.signs = []; this.chests = []; this.dying = false; this.merchant = undefined; this.pendingScrolls = 0;
+    this.boss = undefined; this.exits = []; this.leaving = false; this.door = undefined;
     this.hud = this.scene.get('Hud') as HudScene;
     const map = this.make.tilemap({ key: State.map });
     const floor = map.addTilesetImage('floor', 'tiles-floor')!;
@@ -56,11 +72,15 @@ export class WorldScene extends Phaser.Scene {
 
     const objects = map.getObjectLayer('Objekte')?.objects ?? [];
     const prop = (o: Phaser.Types.Tilemaps.TiledObject, n: string) => (o.properties as { name: string; value: unknown }[] | undefined)?.find((p) => p.name === n)?.value;
+    let spawnSet = false;
     for (const o of objects) {
       if (o.type === 'deco') this.addDeco(String(prop(o, 'kind')), o.x!, o.y!);
-      else if (o.type === 'spawn') this.spawn.set(o.x!, o.y!);
+      else if (o.type === 'spawn') { if (!spawnSet || o.name === State.spawn) { this.spawn.set(o.x!, o.y!); spawnSet = o.name === State.spawn; } }
+      else if (o.type === 'exit') this.addExit(o.x!, o.y!, Number(prop(o, 'w') ?? 16), Number(prop(o, 'h') ?? 16), String(prop(o, 'to')), String(prop(o, 'spawn') ?? ''), prop(o, 'look') === 'cave');
+      else if (o.type === 'boss') this.addBoss(o.name, o.x!, o.y!);
       else if (o.type === 'sign') { this.addDeco('signpost', o.x! - 8, o.y! - 24); this.signs.push({ x: o.x!, y: o.y!, text: String(prop(o, 'text')), shown: false }); }
       else if (o.type === 'chest') this.addChest(o.name, o.x!, o.y!);
+      else if (o.type === 'npc') this.addMerchant(o.x!, o.y!);
       else if (o.type === 'enemy') {
         const kind = String(prop(o, 'kind')), count = Number(prop(o, 'count') ?? 1), rad = Number(prop(o, 'radius') ?? 30);
         for (let i = 0; i < count; i++) this.addEnemy(kind, o.x! + Phaser.Math.Between(-rad, rad), o.y! + Phaser.Math.Between(-rad / 2, rad / 2));
@@ -81,7 +101,7 @@ export class WorldScene extends Phaser.Scene {
     this.physics.add.collider(this.arrows, [this.solids], (a, b) => this.stickArrow(((a as Arrow).hitSet ? a : b) as Arrow));
     this.physics.add.overlap(this.arrows, this.cuttables, (a, b) => { const ar = ((a as Arrow).hitSet ? a : b) as Arrow, c = (ar === a ? b : a) as Phaser.Physics.Arcade.Image; this.cut(c); this.stickArrow(ar); });
     this.physics.add.overlap(this.arrows, this.enemies, (a, e) => (a as Arrow).hitSet ? this.arrowHit(a as Arrow, e as Enemy) : this.arrowHit(e as Arrow, a as Enemy));
-    this.physics.add.overlap(this.player, this.enemies, (_p, e) => { const en = e as Enemy; if (!en.dead) this.hurtPlayer(en.def.damage * (en.charging ? 1.5 : 1), en.x, en.y); });
+    this.physics.add.overlap(this.player, this.enemies, (_p, e) => { const en = e as Enemy; if (!en.dead && !(en instanceof Boss && en.airborne)) this.hurtPlayer(en.def.damage * (en.charging ? 1.5 : 1), en.x, en.y); });
     this.physics.add.overlap(this.player, this.shots, (_p, s) => { const sh = s as Phaser.Physics.Arcade.Image; this.hurtPlayer(2, sh.x, sh.y); sh.destroy(); });
     this.physics.add.collider(this.shots, [this.solids], (s, t) => (((s as Phaser.GameObjects.GameObject).body instanceof Phaser.Physics.Arcade.StaticBody) ? t : s).destroy());
     this.physics.add.overlap(this.player, this.pickups, (_p, k) => this.collect(k as Phaser.Physics.Arcade.Sprite));
@@ -91,10 +111,12 @@ export class WorldScene extends Phaser.Scene {
     cam.startFollow(this.player, true, 0.12, 0.12, 0, 8);
     cam.setRoundPixels(true);
     cam.fadeIn(400);
-    this.addAmbience(map.widthInPixels, map.heightInPixels);
-    Audio.music(this, 'music-goldhain');
-    this.events.on('shutdown', () => this.persist());
-    this.hud.banner('Goldhainwald', 'Land 1 von 8');
+    const cfg = MAPS[State.map] ?? MAPS.goldhain;
+    this.addAmbience(map.widthInPixels, map.heightInPixels, cfg.mood);
+    Audio.music(this, cfg.music);
+    this.events.on('shutdown', () => { this.persist(); UI.setBoss(null); });
+    this.hud.banner(cfg.title, cfg.sub);
+    this.bornAt = this.time.now;
   }
 
   update(_t: number, dms: number) {
@@ -109,7 +131,7 @@ export class WorldScene extends Phaser.Scene {
       return;
     }
     if (this.paused) { this.paused = false; this.physics.world.resume(); this.tweens.resumeAll(); this.time.paused = false; this.anims.resumeAll(); }
-    this.player.frozen = this.dying;
+    this.player.frozen = this.dying || this.leaving;
     this.player.tick(dt, this.controls);
     const p = this.player;
     for (const e of this.enemies) e.tick(dt, p.x, p.y);
@@ -121,6 +143,16 @@ export class WorldScene extends Phaser.Scene {
       if (near && !s.shown) { s.shown = true; this.hud.dialog(s.text); }
       if (!near && Math.abs(s.x - p.x) + Math.abs(s.y - p.y) > 40) s.shown = false;
     }
+    const m = this.merchant;
+    if (m) {
+      const near = Math.abs(m.x - p.x) < 16 && Math.abs(m.y + 6 - p.y) < 16;
+      if (near && !m.shown) { m.shown = true; this.openShop(); }
+      if (!near && Math.abs(m.x - p.x) + Math.abs(m.y - p.y) > 40) m.shown = false;
+    }
+    if (!this.leaving && this.time.now - this.bornAt > 600) {
+      for (const x of this.exits) if (x.zone.contains(p.x, p.y)) { this.leaveTo(x.to, x.spawn); break; }
+    }
+    if (this.boss && !this.boss.dead && this.boss.phase !== 'sleep') UI.setBoss('Grimmzahn', this.boss.hp / this.boss.maxHp);
     for (const c of this.chests) if (!c.open && Math.abs(c.sprite.x - p.x) < 13 && Math.abs(c.sprite.y - p.y) < 12) this.openChest(c);
     if (State.hp <= 0 && !this.dying) this.die();
     this.saveTimer += dt;
@@ -168,7 +200,17 @@ export class WorldScene extends Phaser.Scene {
     this.tweens.addCounter({ from: 0, to: 1, duration: 1800, yoyo: true, repeat: -1, onUpdate: (tw) => layer.setAlpha(0.9 + 0.1 * (tw.getValue() ?? 0)) });
   }
 
-  private addAmbience(w: number, h: number) {
+  private addAmbience(w: number, h: number, mood: 'forest' | 'cave') {
+    if (mood === 'cave') {
+      // Dunkel, mit Staub in der Luft
+      const g = this.add.graphics().setScrollFactor(0).setDepth(49000);
+      g.fillStyle(0x100818, 0.35).fillRect(0, 0, this.scale.width, this.scale.height);
+      this.add.particles(0, 0, 'leaf', {
+        x: { min: 0, max: w }, y: { min: 0, max: h }, lifespan: 5000, speedX: { min: -4, max: 4 }, speedY: { min: -3, max: 3 },
+        frame: [0], scale: 0.25, tint: 0xa090b0, alpha: { start: 0.5, end: 0 }, frequency: 180, quantity: 1,
+      }).setDepth(50000);
+      return;
+    }
     // Lichtschimmer und fallende Blaetter
     this.add.particles(0, 0, 'leaf', {
       x: { min: 0, max: w }, y: { min: -10, max: h }, lifespan: 6000, speedX: { min: -12, max: 6 }, speedY: { min: 6, max: 18 },
@@ -221,6 +263,7 @@ export class WorldScene extends Phaser.Scene {
   }
 
   private killEnemy(e: Enemy) {
+    if (e instanceof Boss) { this.killBoss(e); return; }
     e.dead = true;
     Audio.sfx(this, 'sfx-kill', 0.45);
     this.add.sprite(e.x, e.y - 8, 'smoke').setDepth(e.y + 1).play('smoke').once('animationcomplete', (_a: unknown, _f: unknown, s: Phaser.GameObjects.Sprite) => s.destroy());
@@ -287,7 +330,8 @@ export class WorldScene extends Phaser.Scene {
     if (kind === 'coin') s.play('coin-spin');
     const b = s.body as Phaser.Physics.Arcade.Body;
     b.setVelocity(Phaser.Math.Between(-50, 50), Phaser.Math.Between(-60, -20)).setDrag(160, 160);
-    this.time.delayedCall(12000, () => s.active && this.tweens.add({ targets: s, alpha: 0, duration: 400, onComplete: () => s.destroy() }));
+    // Nach 12 s: 4 s lang blinken (8-mal), dann verschwinden.
+    this.time.delayedCall(12000, () => s.active && this.tweens.add({ targets: s, alpha: 0.15, duration: 250, yoyo: true, repeat: 7, onComplete: () => s.destroy() }));
   }
 
   private collect(s: Phaser.Physics.Arcade.Sprite) {
@@ -295,6 +339,43 @@ export class WorldScene extends Phaser.Scene {
     if (s.getData('kind') === 'coin') { State.gold += 1; Audio.sfx(this, 'sfx-coin', 0.3); }
     else { State.hp = Math.min(State.stats.maxHp, State.hp + 4); Audio.sfx(this, 'sfx-heart', 0.4); }
     s.destroy();
+  }
+
+  private addMerchant(x: number, y: number) {
+    this.add.ellipse(x, y + 7, 11, 4, 0x000000, 0.3).setDepth(y);
+    this.add.sprite(x, y + 8, 'merchant', 0).setOrigin(0.5, 1).setDepth(y + 8);
+    const z = this.solids.create(x, y + 4, undefined) as Phaser.Physics.Arcade.Image;
+    z.setVisible(false).setDisplaySize(10, 6).refreshBody();
+    this.merchant = { x, y, shown: false };
+  }
+
+  /** Fahrender Haendler: Gold gegen Traenke, Herzstuecke und Schriftrollen. */
+  private openShop() {
+    const icon = (n: string) => `assets/pack/icons/${n}.png`;
+    const scrollPrice = () => 40 + 20 * State.shop.scroll;
+    const items = () => [
+      { id: 'potion', name: 'Heiltrank', desc: 'Füllt alle Herzen auf.', price: 15, icon: icon('potion'), soldOut: State.hp >= State.stats.maxHp ? 'Herzen voll' : undefined },
+      { id: 'energy', name: 'Energietrank', desc: 'Füllt die Energie für Rolle und Hagel.', price: 10, icon: icon('energypot'), soldOut: this.player.energy >= PLAYER.energyMax ? 'Energie voll' : undefined },
+      { id: 'heart', name: 'Herzstück', desc: '+1 Herz für immer (höchstens 3).', price: 60, icon: icon('heartpiece'), soldOut: State.shop.heart >= 3 ? 'Ausverkauft' : undefined },
+      { id: 'scroll', name: 'Schriftrolle der Kunst', desc: 'Eine Verbesserung wählen, wie bei einer Truhe.', price: scrollPrice(), icon: icon('scroll') },
+    ];
+    this.hud.shop('Fahrender Händler', '„Willkommen, Wanderin! Gold gegen gute Ware.“', () => ({ gold: State.gold, items: items() }), (id) => {
+      const it = items().find((i) => i.id === id)!;
+      if (State.gold < it.price || it.soldOut) return;
+      State.gold -= it.price;
+      if (id === 'potion') State.hp = State.stats.maxHp;
+      if (id === 'energy') this.player.energy = PLAYER.energyMax;
+      if (id === 'heart') { State.shop.heart++; State.recalc(); State.hp = Math.min(State.stats.maxHp, State.hp + 4); }
+      if (id === 'scroll') { State.shop.scroll++; this.pendingScrolls++; }
+      Audio.sfx(this, 'sfx-coin', 0.5);
+      this.persist();
+    }, () => this.nextScroll());
+  }
+
+  private nextScroll() {
+    if (this.pendingScrolls <= 0) return;
+    this.pendingScrolls--;
+    this.hud.choose('Schriftrolle der Kunst', rollChoices(State.ups), (id) => { State.addUpgrade(id); Audio.sfx(this, 'sfx-pick', 0.5); this.persist(); this.nextScroll(); });
   }
 
   private openChest(c: { sprite: Phaser.GameObjects.Sprite; id: string; open: boolean }) {
@@ -334,7 +415,7 @@ export class WorldScene extends Phaser.Scene {
       trail.clear().lineStyle(5, 0xffe0a0, 0.25).lineBetween(x, y, px, py).lineStyle(2, 0xffffff, 0.6).lineBetween(x, y, px, py);
       for (const e of [...this.enemies]) {
         if (e.dead || hit.has(e)) continue;
-        if (Phaser.Math.Distance.Between(px, py, e.x, e.y - 7) < ULTIMATE.width) { hit.add(e); this.damageEnemy(e, 999, px, py, true); }
+        if (Phaser.Math.Distance.Between(px, py, e.x, e.y - 7) < ULTIMATE.width) { hit.add(e); this.damageEnemy(e, e instanceof Boss ? Math.ceil(e.maxHp * 0.25) : 999, px, py, true); }
       }
       for (const c of this.cuttables.getChildren() as Phaser.Physics.Arcade.Image[]) if (c.active && Phaser.Math.Distance.Between(px, py, c.x, c.y) < ULTIMATE.width) this.cut(c);
       if (px < -40 || py < -40 || px > W + 40 || py > H + 40) {
@@ -342,6 +423,116 @@ export class WorldScene extends Phaser.Scene {
         this.tweens.add({ targets: trail, alpha: 0, duration: 500, onComplete: () => trail.destroy() });
       }
     } });
+  }
+
+  // ---------- Kartenwechsel ----------
+  private addExit(x: number, y: number, w: number, h: number, to: string, spawn: string, cave: boolean) {
+    this.exits.push({ zone: new Phaser.Geom.Rectangle(x - w / 2, y - h / 2, w, h), to, spawn });
+    if (cave) {
+      // Dunkler Hoehlenmund mit Steinbogen
+      const g = this.add.graphics().setDepth(y - 30);
+      g.fillStyle(0x3a3040).fillEllipse(x, y - 4, w + 16, h + 6);
+      g.fillStyle(0x0c0812).fillEllipse(x, y - 2, w + 6, h - 4);
+      g.fillStyle(0x000000).fillEllipse(x + 2, y, w - 4, h - 14);
+    }
+  }
+
+  private leaveTo(to: string, spawn: string) {
+    if (this.boss && !this.boss.dead && this.boss.phase !== 'sleep') return;
+    this.leaving = true;
+    this.player.frozen = true;
+    this.cameras.main.fadeOut(350, 0, 0, 0);
+    this.cameras.main.once('camerafadeoutcomplete', () => {
+      State.map = to; State.spawn = spawn; State.x = -1; State.y = -1;
+      State.save();
+      this.scene.restart();
+    });
+  }
+
+  // ---------- Boss ----------
+  private addBoss(id: string, x: number, y: number) {
+    if (State.bosses.includes(id)) { this.addChest(`truhe-${id}`, x, y); return; }
+    const b = new Boss(this, x, y);
+    b.play('boss-idle');
+    (b.body as Phaser.Physics.Arcade.Body).setCollideWorldBounds(true);
+    b.onPoison = (en, dmg) => this.damageEnemy(en, dmg, en.x, en.y - 1, false, '#a0ff70');
+    b.onWake = () => {
+      Audio.music(this, 'music-fight');
+      this.hud.banner('Grimmzahn', 'Wächter des Waldes');
+      UI.setBoss('Grimmzahn', 1);
+      this.closeDoor();
+    };
+    b.onShockwave = (sx, sy, r) => {
+      Audio.sfx(this, r ? 'sfx-impact' : 'sfx-impact2', 0.7);
+      const ring = this.add.ellipse(sx, sy, 8, 4).setStrokeStyle(2, 0xe0c090, 0.9).setDepth(sy + 1);
+      this.tweens.add({ targets: ring, width: Math.max(30, r * 2.4), height: Math.max(12, r * 1.1), alpha: 0, duration: 350, onComplete: () => ring.destroy() });
+      this.add.sprite(sx, sy - 6, 'smoke').setDepth(sy + 2).play('smoke').once('animationcomplete', (_a: unknown, _f: unknown, s: Phaser.GameObjects.Sprite) => s.destroy());
+      if (r && Math.hypot((this.player.x - sx) / 1.2, (this.player.y - sy) * 1.6 / 1.2) < r) this.hurtPlayer(b.def.damage, sx, sy);
+    };
+    b.onShards = (sx, sy, n) => {
+      for (let i = 0; i < n; i++) {
+        const ang = (i / n) * Math.PI * 2;
+        const s = this.shots.create(sx, sy, 'arrow') as Phaser.Physics.Arcade.Image;
+        s.setRotation(ang).setTint(0x9a8a7a).setDepth(sy + 20);
+        (s.body as Phaser.Physics.Arcade.Body).setSize(5, 5).setVelocity(Math.cos(ang) * 100, Math.sin(ang) * 100);
+        this.time.delayedCall(1800, () => s.active && s.destroy());
+      }
+    };
+    b.onSwipe = (sx, sy, dx, dy) => {
+      Audio.sfx(this, 'sfx-roll', 0.6, -400);
+      const hx = sx + dx * 20, hy = sy - 6 + dy * 14;
+      const arc = this.add.ellipse(hx, hy, 34, 20, 0xffffff, 0.35).setDepth(sy + 30);
+      this.tweens.add({ targets: arc, alpha: 0, scale: 1.3, duration: 180, onComplete: () => arc.destroy() });
+      if (Math.abs(this.player.x - hx) < 22 && Math.abs(this.player.y - (hy + 6)) < 18) this.hurtPlayer(b.def.damage, sx, sy);
+    };
+    this.boss = b;
+    this.enemies.push(b);
+  }
+
+  /** Steine versperren den Rueckweg, solange der Boss lebt. */
+  private closeDoor() {
+    if (this.door) return;
+    this.door = [];
+    for (const x of this.exits) {
+      for (let yy = x.zone.top; yy < x.zone.bottom; yy += 16) {
+        const img = this.add.rectangle(x.zone.centerX + 8, yy + 8, 16, 16, 0x2a2232).setStrokeStyle(1, 0x4a3e58).setDepth(yy + 16);
+        const z = this.solids.create(x.zone.centerX + 8, yy + 8, undefined) as Phaser.Physics.Arcade.Image;
+        z.setVisible(false).setDisplaySize(16, 16).refreshBody();
+        this.door.push(img, z);
+      }
+    }
+    this.cameras.main.shake(200, 0.006);
+    Audio.sfx(this, 'sfx-impact2', 0.6);
+  }
+
+  private killBoss(b: Boss) {
+    b.dead = true;
+    UI.setBoss(null);
+    Audio.current?.stop(); Audio.currentKey = '';
+    const cam = this.cameras.main;
+    cam.flash(400, 255, 255, 255); cam.shake(600, 0.01);
+    Audio.sfx(this, 'sfx-kill', 0.8);
+    for (let i = 0; i < 6; i++) {
+      this.time.delayedCall(i * 120, () => this.add.sprite(b.x + Phaser.Math.Between(-18, 18), b.y - Phaser.Math.Between(4, 30), 'smoke').setScale(1.5).setDepth(b.y + 5).play('smoke').once('animationcomplete', (_a: unknown, _f: unknown, s: Phaser.GameObjects.Sprite) => s.destroy()));
+    }
+    const d = b.def;
+    const coins = Phaser.Math.Between(d.gold[0], d.gold[1]);
+    for (let i = 0; i < coins; i++) this.drop('coin', b.x, b.y - 8);
+    this.drop('heart', b.x - 6, b.y - 8); this.drop('heart', b.x + 6, b.y - 8);
+    this.gainXp(d.xp, b.x, b.y - 40);
+    State.bosses.push('grimmzahn');
+    const bx = b.x, by = b.y;
+    this.tweens.add({ targets: b, alpha: 0, duration: 700, onComplete: () => b.destroy() });
+    this.enemies = this.enemies.filter((x) => x !== b);
+    this.time.delayedCall(900, () => {
+      Audio.music(this, 'music-victory');
+      Audio.sfx(this, 'sfx-powerup', 0.7);
+      this.hud.banner('Grimmzahn besiegt!', 'Der Wald atmet auf');
+      this.addChest('truhe-grimmzahn', bx, by);
+      for (const o of this.door ?? []) o.destroy();
+      this.door = undefined;
+      this.persist();
+    });
   }
 
   floatText(x: number, y: number, text: string, color: string) {

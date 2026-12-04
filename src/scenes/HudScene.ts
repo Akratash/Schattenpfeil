@@ -29,7 +29,6 @@ export class HudScene extends Phaser.Scene {
     { id: 'volley', label: 'Hagel', r: 13, dx: -30, dy: -70 },
     { id: 'ult', label: 'Ulti', r: 13, dx: -70, dy: -62 },
   ];
-  private labels: Phaser.GameObjects.Text[] = [];
   private keyHintUntil = 0;
   private buffKey = '';
 
@@ -46,7 +45,6 @@ export class HudScene extends Phaser.Scene {
     coin.play('coin-spin');
     this.goldText = crispText(this, 20, 26, '0', { fontFamily: FONT, fontSize: '8px', color: '#ffe9a0', stroke: '#2a1a10', strokeThickness: 2 }).setOrigin(0, 0.5);
     this.touch = this.add.graphics();
-    this.labels = this.buttons.map((b) => crispText(this, 0, 0, b.label, { fontFamily: FONT, fontSize: '8px', color: '#ffffffdd' }).setOrigin(0.5).setVisible(false));
     this.keyHintUntil = this.time.now + 12000;
     this.buffKey = '';
     UI.reset(); UI.setHud(true);
@@ -59,7 +57,7 @@ export class HudScene extends Phaser.Scene {
     this.input.on('pointerupoutside', (p: Phaser.Input.Pointer) => this.onUp(p));
     this.input.keyboard?.on('keydown-ENTER', () => this.advance());
     this.input.keyboard?.on('keydown-E', () => this.advance());
-    this.events.once('shutdown', () => UI.setHud(false));
+    this.events.once('shutdown', () => { UI.setHud(false); UI.setTouch(null); });
   }
 
   // ---------- Anzeige ----------
@@ -92,21 +90,23 @@ export class HudScene extends Phaser.Scene {
     const touch = this.world.controls.usingTouch;
     UI.setKeys('WASD laufen · Leertaste schießen · K Hagel · L Rolle · U Ulti · M Ton', !touch && !this.blocking && this.time.now < this.keyHintUntil);
     const t = this.touch.clear();
-    this.labels.forEach((l, i) => l.setVisible(touch && !this.blocking && (this.buttons[i].id !== 'ult' || lv.level >= ULTIMATE.level)));
-    if (!touch || this.blocking) return;
-    if (this.stick.id >= 0) {
-      t.fillStyle(0xffffff, 0.1).fillCircle(this.stick.ox, this.stick.oy, 22).lineStyle(1, 0xffffff, 0.3).strokeCircle(this.stick.ox, this.stick.oy, 22);
-      const dx = this.stick.x - this.stick.ox, dy = this.stick.y - this.stick.oy, len = Math.hypot(dx, dy), k = len > 22 ? 22 / len : 1;
-      t.fillStyle(0xffffff, 0.35).fillCircle(this.stick.ox + dx * k, this.stick.oy + dy * k, 9);
-    }
-    const colors: Record<string, number> = { shoot: 0x3a8a5a, roll: 0xb8822a, volley: 0x6a3ab8, ult: 0xc04040 };
-    this.buttons.forEach((b, i) => {
-      if (b.id === 'ult' && lv.level < ULTIMATE.level) return;
-      const pos = this.btnPos(b);
+    if (!touch || this.blocking) { UI.setTouch(null); return; }
+    const c = this.world.controls;
+    const ICON: Record<string, [string, number, number?]> = {
+      shoot: ['assets/pack/items/bow.png', 8, -45], roll: ['assets/pack/ui/btn-roll.png', 12], volley: ['assets/pack/icons/volley.png', 11], ult: ['assets/pack/ui/btn-ult.png', 13],
+    };
+    const view = this.buttons.filter((b) => b.id !== 'ult' || lv.level >= ULTIMATE.level).map((b) => {
+      const pos = this.btnPos(b), [icon, iconH, rotate] = ICON[b.id];
       const usable = b.id === 'roll' ? pl.energy >= PLAYER.rollCost : b.id === 'volley' ? pl.energy >= PLAYER.volleyCost : b.id === 'ult' ? pl.ultCooldown <= 0 : true;
-      t.fillStyle(colors[b.id], usable ? 0.55 : 0.2).fillCircle(pos.x, pos.y, b.r).lineStyle(1, 0xffffff, usable ? 0.6 : 0.2).strokeCircle(pos.x, pos.y, b.r);
-      this.labels[i].setPosition(pos.x, pos.y);
+      const down = (b.id === 'shoot' && c.touchShoot) || (b.id === 'ult' && this.ultId >= 0);
+      return { id: b.id, label: b.label, icon, iconH, rotate, x: Math.round(pos.x), y: Math.round(pos.y), r: b.r, usable, down, cooldown: b.id === 'ult' && pl.ultCooldown > 0 ? Math.ceil(pl.ultCooldown) : 0 };
     });
+    let stick = null;
+    if (this.stick.id >= 0) {
+      const dx = this.stick.x - this.stick.ox, dy = this.stick.y - this.stick.oy, len = Math.hypot(dx, dy), k = len > 22 ? 22 / len : 1;
+      stick = { ox: Math.round(this.stick.ox), oy: Math.round(this.stick.oy), kx: Math.round(this.stick.ox + dx * k), ky: Math.round(this.stick.oy + dy * k) };
+    }
+    UI.setTouch({ buttons: view, stick });
     // Ulti zielen: Linie vom Knopf in Zugrichtung
     if (this.ultId >= 0) {
       const dx = this.ultAim.x - this.ultAim.ox, dy = this.ultAim.y - this.ultAim.oy;
@@ -118,15 +118,17 @@ export class HudScene extends Phaser.Scene {
   }
 
   // ---------- Texte (HTML) ----------
-  dialog(text: string) { this.releaseTouch(); UI.dialog(text); }
+  dialog(text: string) { this.releaseTouch(); UI.setTouch(null); UI.dialog(text); }
   advance() { UI.advance(); }
   banner(title: string, sub: string) { UI.banner(title, sub); }
   toast(text: string) { UI.toast(text); }
   choose(title: string, choices: Upgrade[], onPick: (id: string) => void) {
     if (!choices.length) return;
     this.releaseTouch();
+    UI.setTouch(null);
     UI.choose(title, 'Wähle eine Verbesserung', choices.map((u) => ({ id: u.id, name: u.name, desc: u.desc, level: State.ups.filter((x) => x === u.id).length, max: u.max })), onPick);
   }
+  shop(...args: Parameters<typeof UI.shop>) { this.releaseTouch(); UI.setTouch(null); UI.shop(...args); }
   gameOver(then: () => void) { this.releaseTouch(); UI.gameOver(then); }
 
   private releaseTouch() {

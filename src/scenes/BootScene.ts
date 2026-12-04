@@ -18,6 +18,8 @@ export class BootScene extends Phaser.Scene {
     sheet('wolf', 'actors/wolf.png');
     sheet('kobold', 'actors/kobold.png');
     sheet('gnoll', 'actors/gnoll.png');
+    sheet('merchant', 'actors/merchant.png');
+    for (const k of ['idle', 'attack', 'charge', 'jump']) sheet(`boss-${k}`, `actors/boss-${k}.png`, 60, 60);
     this.load.image('arrow', P + 'items/arrow.png');
     this.load.image('bow', P + 'items/bow.png');
     sheet('chest', 'items/chest.png');
@@ -32,9 +34,11 @@ export class BootScene extends Phaser.Scene {
     this.load.image('tiles-nature', P + 'tiles/nature.png');
     this.load.image('tiles-element', P + 'tiles/element.png');
     this.load.tilemapTiledJSON('goldhain', 'maps/goldhain.json');
+    this.load.tilemapTiledJSON('hoehle', 'maps/hoehle.json');
     this.load.audio('music-title', P + 'music/title.ogg');
     this.load.audio('music-goldhain', P + 'music/goldhain.ogg');
-    for (const s of ['shoot', 'volley', 'roll', 'hit', 'hurt', 'kill', 'coin', 'heart', 'chest', 'pick', 'accept', 'text', 'gameover', 'grass']) this.load.audio(`sfx-${s}`, `${P}sfx/${s}.wav`);
+    for (const m of ['cave', 'fight', 'victory']) this.load.audio(`music-${m}`, `${P}music/${m}.ogg`);
+    for (const s of ['shoot', 'volley', 'roll', 'hit', 'hurt', 'kill', 'coin', 'heart', 'chest', 'pick', 'accept', 'text', 'gameover', 'grass', 'impact', 'impact2', 'powerup']) this.load.audio(`sfx-${s}`, `${P}sfx/${s}.wav`);
   }
 
   create() {
@@ -44,6 +48,11 @@ export class BootScene extends Phaser.Scene {
         a.create({ key: `${key}-walk-${dir}`, frames: a.generateFrameNumbers(key, { frames: [col, col + 4, col + 8, col + 12] }), frameRate: key === 'wolf' ? 10 : 8, repeat: -1 });
       }
     }
+    a.create({ key: 'boss-idle', frames: a.generateFrameNumbers('boss-idle', { start: 0, end: 5 }), frameRate: 8, repeat: -1 });
+    a.create({ key: 'boss-charge', frames: a.generateFrameNumbers('boss-charge', { start: 0, end: 1 }), frameRate: 10, repeat: -1 });
+    a.create({ key: 'boss-roar', frames: a.generateFrameNumbers('boss-charge', { frames: [0, 1, 0, 1, 0, 1] }), frameRate: 12, repeat: -1 });
+    a.create({ key: 'boss-attack', frames: a.generateFrameNumbers('boss-attack', { start: 0, end: 3 }), frameRate: 10 });
+    a.create({ key: 'boss-jump', frames: a.generateFrameNumbers('boss-jump', { start: 0, end: 4 }), frameRate: 7 });
     a.create({ key: 'coin-spin', frames: a.generateFrameNumbers('coin', { start: 0, end: 3 }), frameRate: 8, repeat: -1 });
     a.create({ key: 'smoke', frames: a.generateFrameNumbers('smoke', { start: 0, end: 5 }), frameRate: 16 });
     // Kleines Herz zum Aufsammeln (9x8, pixelgenau statt verkleinertem HUD-Herz)

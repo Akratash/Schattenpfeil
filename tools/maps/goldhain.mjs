@@ -58,6 +58,7 @@ const deco = (kind, tx, ty, w = 1, h = 1) => { objects.push({ type: 'deco', x: t
 const forest = (x, y) => {
   const edge = Math.min(x, y, W - 1 - x, H - 1 - y);
   if (x < 7 && y > 28 && y < 36) return false; // Weg nach Westen (Dorf)
+  if (x > 90 && y > 27 && y < 33) return false; // Höhleneingang im Osten
   if (edge < 4) return true;
   return hash(Math.floor(x / 3), Math.floor(y / 3), 21) > 0.72;
 };
@@ -67,8 +68,8 @@ for (let y = -1; y < H; y += 2) for (let x = -1; x < W; x += 2) {
   if (!forest(jx, y) || near(dirt, jx, y, 1) || near(water, jx, y, 1) || near(clear, jx, y, 0) || near(clear, jx + 1, y + 1, 0)) continue;
   deco(TREES[Math.floor(hash(jx, y, 32) * TREES.length)], jx, y, 2, 2);
 }
-// Felsen versperren den Höhleneingang im Osten
-[[93, 27], [93, 29], [93, 31], [95, 28], [95, 30], [95, 32]].forEach(([x, y]) => deco('rock_grey', x, y, 2, 2));
+// Höhleneingang im Osten: Felsen rahmen die Öffnung ein
+[[93, 25], [95, 26], [93, 33], [95, 32]].forEach(([x, y]) => deco('rock_grey', x, y, 2, 2));
 
 // Kleinkram auf freiem Gras
 const SMALL = [['bush', 0.018], ['bush2', 0.01], ['bush3', 0.008], ['tallgrass', 0.03], ['tallgrass2', 0.02], ['flower_sun', 0.006], ['flower_red', 0.006], ['flower_white', 0.008], ['clover', 0.01], ['rock', 0.004], ['stone', 0.004], ['stump', 0.004], ['log', 0.002]];
@@ -82,12 +83,15 @@ deco('oak', 26, 12, 2, 2); deco('oak', 35, 6, 2, 2); deco('stump_big', 66, 53, 2
 // Spieler, Truhen, Schilder, Ausgaenge
 const px = (t) => t * 16 + 8;
 objects.push({ type: 'spawn', name: 'west', x: px(3), y: px(32) });
+objects.push({ type: 'spawn', name: 'hoehle', x: px(93), y: px(30) });
+objects.push({ type: 'exit', name: 'zur-hoehle', x: px(97), y: px(30), props: { to: 'hoehle', spawn: 'eingang', w: 24, h: 48, look: 'cave' } });
+objects.push({ type: 'npc', name: 'haendler', x: px(8), y: px(35) });
 objects.push({ type: 'chest', name: 'truhe-lichtung', x: px(30), y: px(7) });
 objects.push({ type: 'chest', name: 'truhe-senke', x: px(63), y: px(57) });
 objects.push({ type: 'chest', name: 'truhe-versteck', x: px(8), y: px(55) });
 objects.push({ type: 'sign', x: px(7), y: px(29), props: { text: 'Goldhainwald\nIm Westen liegt das Dorf Mondhain.\n(Das Dorf kommt in Teil 2.)' } });
 objects.push({ type: 'sign', x: px(36), y: px(28), props: { text: 'Norden: Alte Lichtung\nSüden: Hainwald-Senke\nOsten: Grimmzahns Höhle' } });
-objects.push({ type: 'sign', x: px(87), y: px(27), props: { text: 'Grimmzahns Höhle\nFelsen versperren den Eingang.\n(Der Dungeon kommt in Teil 3.)' } });
+objects.push({ type: 'sign', x: px(87), y: px(27), props: { text: 'Grimmzahns Höhle\nHier haust Grimmzahn, der Wächter des Waldes.\nNur wer stark genug ist, kehrt zurück.' } });
 
 // Gegnergruppen
 const ZONES = [[24, 37, 'wolf', 3], [44, 26, 'kobold', 3], [40, 44, 'wolf', 2], [66, 21, 'gnoll', 1], [68, 23, 'kobold', 2], [64, 46, 'gnoll', 2],

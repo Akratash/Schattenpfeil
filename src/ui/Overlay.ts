@@ -9,6 +9,10 @@ export interface Choice { id: string; name: string; desc: string; level: number;
 export interface Buff { id: string; name: string; level: number }
 
 /** Symbol einer Verbesserung (aus dem Grafikpaket, siehe tools/import-pack.mjs). */
+export interface ShopItem { id: string; name: string; desc: string; price: number; icon: string; soldOut?: string }
+export interface TouchButton { id: string; label: string; icon: string; iconH: number; rotate?: number; x: number; y: number; r: number; usable: boolean; down?: boolean; cooldown?: number }
+export interface TouchView { buttons: TouchButton[]; stick: { ox: number; oy: number; kx: number; ky: number } | null }
+
 export const iconUrl = (id: string) => `assets/pack/icons/${id}.png`;
 
 const CSS = `
@@ -52,9 +56,29 @@ const CSS = `
 #ui .card img { height: calc(var(--u) * 24px); margin: 0 auto; }
 #ui .lvl { position: absolute; left: calc(var(--u) * 6px); top: calc(var(--u) * 40px); font-size: calc(var(--u) * 7px); font-weight: bold; color: #b8e0ff; text-shadow: 0 0 calc(var(--u) * 2px) #000; }
 #ui .keys { position: absolute; left: calc(var(--u) * 6px); bottom: calc(var(--u) * 4px); font-size: calc(var(--u) * 6.5px); color: #fffc; text-shadow: 0 0 calc(var(--u) * 2px) #000; transition: opacity .8s; }
+#ui .boss { position: absolute; left: 50%; top: calc(var(--u) * 5px); transform: translateX(-50%); width: calc(var(--u) * 180px); text-align: center; text-shadow: 0 0 calc(var(--u) * 2px) #000; }
+#ui .boss b { font-size: calc(var(--u) * 8px); color: #ffd0b0; letter-spacing: .05em; }
+#ui .boss .bar { margin-top: calc(var(--u) * 2px); height: calc(var(--u) * 6px); background: #1a0e14d0; border: calc(var(--u) * 1px) solid #000; border-radius: calc(var(--u) * 2px); overflow: hidden; box-shadow: 0 0 0 calc(var(--u) * .6px) #a06060; }
+#ui .boss .bar i { display: block; height: 100%; background: linear-gradient(#ff7060, #b02030); transition: width .15s; }
 #ui .over { position: absolute; inset: 0; background: #000; opacity: 0; transition: opacity .9s; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: auto; }
 #ui .over h2 { margin: 0; font-size: calc(var(--u) * 16px); color: #e0606a; }
 #ui .over div { font-size: calc(var(--u) * 8px); color: #c8c0e0; margin-top: calc(var(--u) * 4px); }
+#ui .tbtn { position: absolute; border-radius: 50%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background: radial-gradient(circle at 50% 35%, #ffffff2e, #ffffff10 60%, #00000030); border: calc(var(--u) * .8px) solid #ffffff55;
+  box-shadow: 0 calc(var(--u) * 1px) calc(var(--u) * 4px) #0006, inset 0 0 calc(var(--u) * 3px) #ffffff22; backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); transition: opacity .15s, transform .08s; }
+#ui .tbtn img { image-rendering: pixelated; filter: drop-shadow(0 calc(var(--u) * .7px) 0 #0008); }
+#ui .tbtn b { font-size: calc(var(--u) * 4.6px); color: #ffffffd0; font-weight: bold; margin-top: calc(var(--u) * .6px); letter-spacing: .03em; text-shadow: 0 0 calc(var(--u) * 1.5px) #000; }
+#ui .tbtn.off { opacity: .38; }
+#ui .tbtn.down { transform: translate(-50%, -50%) scale(.92); background: radial-gradient(circle at 50% 35%, #ffffff55, #ffffff22 60%, #00000030); }
+#ui .tbtn .cd { position: absolute; inset: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: calc(var(--u) * 7px); font-weight: bold; color: #fff; background: #0008; }
+#ui .stick { position: absolute; border-radius: 50%; transform: translate(-50%, -50%); background: radial-gradient(#ffffff10, #ffffff22); border: calc(var(--u) * .8px) solid #ffffff40; }
+#ui .knob { position: absolute; border-radius: 50%; transform: translate(-50%, -50%); background: radial-gradient(circle at 50% 35%, #ffffffaa, #ffffff55); box-shadow: 0 calc(var(--u) * 1px) calc(var(--u) * 3px) #0006; }
+#ui .shop .card { cursor: default; min-height: calc(var(--u) * 96px); width: calc(var(--u) * 86px); }
+#ui .shop .card .name { font-size: calc(var(--u) * 8.5px); }
+#ui .shop .card .desc { font-size: calc(var(--u) * 7px); }
+#ui .buy { font: bold calc(var(--u) * 7.5px) Arial, Roboto, sans-serif; color: #1a1228; background: #ffd98a; border: 0; border-radius: calc(var(--u) * 3px); padding: calc(var(--u) * 3px) calc(var(--u) * 6px); cursor: pointer; }
+#ui .buy:disabled { background: #4a4060; color: #8a80a0; cursor: default; }
+#ui .gold { font-size: calc(var(--u) * 9px); color: #ffd98a; font-weight: bold; margin: calc(var(--u) * 2px) 0 calc(var(--u) * 8px); }
 #ui .toast { position: absolute; left: 50%; top: calc(var(--u) * 18px); transform: translateX(-50%); font-size: calc(var(--u) * 9px); font-weight: bold; color: #ffd98a; text-shadow: 0 0 calc(var(--u) * 3px) #000; transition: opacity .5s; }
 `;
 
@@ -161,6 +185,29 @@ class Overlay {
     this.picker = { advance: confirm };
   }
 
+  // ---------- Haendler ----------
+  shop(title: string, greeting: string, getState: () => { gold: number; items: ShopItem[] }, onBuy: (id: string) => void, onClose: () => void) {
+    const veil = this.add('veil shop', `<h2>${esc(title)}</h2><div class="sub">${esc(greeting)}</div><div class="gold"></div><div class="cards"></div><button class="ok">Fertig</button>`);
+    const cardsEl = veil.querySelector('.cards') as HTMLElement, goldEl = veil.querySelector('.gold') as HTMLElement;
+    const opened = performance.now();
+    const render = () => {
+      const st = getState();
+      goldEl.textContent = `Dein Gold: ${st.gold}`;
+      cardsEl.innerHTML = '';
+      for (const it of st.items) {
+        const el = this.add('card', `<img class="icon" src="${it.icon}" alt=""><div class="name">${esc(it.name)}</div><div class="desc">${esc(it.desc)}</div><button class="buy">${it.soldOut ? esc(it.soldOut) : `Kaufen · ${it.price} Gold`}</button>`, cardsEl);
+        const btn = el.querySelector('.buy') as HTMLButtonElement;
+        btn.disabled = !!it.soldOut || st.gold < it.price;
+        btn.addEventListener('pointerdown', (e) => { e.stopPropagation(); if (!btn.disabled) { onBuy(it.id); render(); } });
+      }
+    };
+    render();
+    const close = () => { if (performance.now() - opened < 400) return; veil.remove(); this.picker = undefined; onClose(); };
+    (veil.querySelector('.ok') as HTMLElement).addEventListener('pointerdown', (e) => { e.stopPropagation(); close(); });
+    veil.addEventListener('pointerdown', (e) => e.stopPropagation());
+    this.picker = { advance: close };
+  }
+
   banner(title: string, sub: string) {
     const el = this.add('banner', `<h1>${esc(title)}</h1><div>${esc(sub)}</div>`);
     el.style.opacity = '0';
@@ -189,11 +236,51 @@ class Overlay {
   }
   setKeys(text: string, visible: boolean) { this.keysEl.textContent = text; this.keysEl.style.opacity = visible ? '1' : '0'; }
 
+  /** Lebensbalken des Bosses oben in der Mitte; null blendet ihn aus. */
+  private bossEl?: HTMLDivElement;
+  setBoss(name: string | null, frac = 1) {
+    if (!name) { this.bossEl?.remove(); this.bossEl = undefined; return; }
+    if (!this.bossEl) this.bossEl = this.add('boss', `<b>${esc(name)}</b><div class="bar"><i></i></div>`);
+    (this.bossEl.querySelector('i') as HTMLElement).style.width = `${Math.max(0, Math.min(1, frac)) * 100}%`;
+  }
+
+  // ---------- Touch-Steuerung (nur Anzeige; Eingaben verarbeitet die HUD-Szene) ----------
+  private touchEls = new Map<string, HTMLDivElement>();
+  private touchKey = '';
+  setTouch(t: TouchView | null) {
+    const key = JSON.stringify(t);
+    if (key === this.touchKey) return;
+    this.touchKey = key;
+    const seen = new Set<string>();
+    const el = (id: string, cls: string, html = '') => {
+      seen.add(id);
+      let e = this.touchEls.get(id);
+      if (!e) { e = this.add(cls, html); this.touchEls.set(id, e); }
+      return e;
+    };
+    const px = (v: number) => `calc(var(--u) * ${v}px)`;
+    if (t) {
+      for (const b of t.buttons) {
+        const e = el(`b-${b.id}`, 'tbtn', `<img src="${b.icon}" alt="" style="height:${px(b.iconH)};${b.rotate ? `transform:rotate(${b.rotate}deg);margin:${px(3)} 0 ${px(1)}` : ''}"><b>${esc(b.label)}</b><div class="cd" style="display:none"></div>`);
+        Object.assign(e.style, { left: px(b.x), top: px(b.y), width: px(b.r * 2), height: px(b.r * 2) });
+        e.classList.toggle('off', !b.usable); e.classList.toggle('down', !!b.down);
+        const cd = e.querySelector('.cd') as HTMLDivElement;
+        cd.style.display = b.cooldown ? '' : 'none'; cd.textContent = b.cooldown ? String(b.cooldown) : '';
+      }
+      if (t.stick) {
+        Object.assign(el('stick', 'stick').style, { left: px(t.stick.ox), top: px(t.stick.oy), width: px(44), height: px(44) });
+        Object.assign(el('knob', 'knob').style, { left: px(t.stick.kx), top: px(t.stick.ky), width: px(18), height: px(18) });
+      }
+    }
+    for (const [id, e] of this.touchEls) if (!seen.has(id)) { e.remove(); this.touchEls.delete(id); }
+  }
+
   /** Beim Szenenwechsel alles Offene schliessen. */
   reset() {
     if (this.dlg) { clearInterval(this.dlg.timer); this.dlg.el.remove(); this.dlg = undefined; }
     this.root.querySelectorAll('.veil,.banner,.toast,.over').forEach((e) => e.remove());
     this.picker = undefined; this.busy = false;
+    this.setBoss(null);
   }
 }
 
