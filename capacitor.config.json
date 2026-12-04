@@ -1,0 +1,6 @@
+{
+  "appId": "ch.schattenpfeil.game",
+  "appName": "Schattenpfeil",
+  "webDir": "dist",
+  "android": { "backgroundColor": "#000000" }
+}
