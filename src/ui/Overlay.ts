@@ -60,6 +60,9 @@ const CSS = `
 #ui .boss b { font-size: calc(var(--u) * 8px); color: #ffd0b0; letter-spacing: .05em; }
 #ui .boss .bar { margin-top: calc(var(--u) * 2px); height: calc(var(--u) * 6px); background: #1a0e14d0; border: calc(var(--u) * 1px) solid #000; border-radius: calc(var(--u) * 2px); overflow: hidden; box-shadow: 0 0 0 calc(var(--u) * .6px) #a06060; }
 #ui .boss .bar i { display: block; height: 100%; background: linear-gradient(#ff7060, #b02030); transition: width .15s; }
+#mute { position: absolute; right: calc(var(--u) * 4px); top: calc(var(--u) * 3px); width: calc(var(--u) * 16px); height: calc(var(--u) * 16px);
+  padding: calc(var(--u) * 3px); border: 0; border-radius: 50%; background: #0007; pointer-events: auto; cursor: pointer; z-index: 10; touch-action: none; }
+#mute::after { content: ''; position: absolute; inset: calc(var(--u) * -6px); }
 #ui .over { position: absolute; inset: 0; background: #000; opacity: 0; transition: opacity .9s; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: auto; }
 #ui .over h2 { margin: 0; font-size: calc(var(--u) * 16px); color: #e0606a; }
 #ui .over div { font-size: calc(var(--u) * 8px); color: #c8c0e0; margin-top: calc(var(--u) * 4px); }

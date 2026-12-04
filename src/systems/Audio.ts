@@ -20,29 +20,40 @@ export const Audio = {
   /** Ton an/aus, wird gespeichert. */
   toggleMute(scene: Phaser.Scene) {
     this.muted = !this.muted;
-    localStorage.setItem('schattenpfeil-mute', this.muted ? '1' : '0');
-    scene.sound.mute = this.muted;
+    try { localStorage.setItem('schattenpfeil-mute', this.muted ? '1' : '0'); } catch { /* egal */ }
+    this.apply(scene);
   },
 
-  /** Lautsprecher-Knopf oben rechts (antippen oder Taste M). */
+  /** Lautsprecher-Knopf oben rechts (antippen oder Taste M). Als HTML-Knopf, damit er auf jedem Handy zuverlaessig reagiert. */
   addMuteButton(scene: Phaser.Scene) {
-    scene.sound.mute = this.muted;
-    const x = scene.scale.width - 14, y = 10;
-    const g = scene.add.graphics().setDepth(100000).setScrollFactor(0);
-    const draw = () => {
-      g.clear().fillStyle(0x000000, 0.35).fillCircle(x, y, 8);
-      g.fillStyle(0xffffff, 0.9).fillRect(x - 5, y - 2, 3, 4).fillTriangle(x - 3, y, x + 1, y - 4, x + 1, y + 4);
-      if (this.muted) g.lineStyle(1.5, 0xff6060, 1).lineBetween(x + 2, y - 3, x + 6, y + 3).lineBetween(x + 2, y + 3, x + 6, y - 3);
-      else g.lineStyle(1, 0xffffff, 0.9).beginPath().arc(x + 1, y, 3, -0.9, 0.9).strokePath().beginPath().arc(x + 1, y, 5.5, -0.9, 0.9).strokePath();
-    };
+    this.apply(scene);
+    let el = document.getElementById('mute') as HTMLButtonElement | null;
+    if (!el) {
+      el = document.createElement('button');
+      el.id = 'mute';
+      el.setAttribute('aria-label', 'Ton an/aus');
+      const root = document.getElementById('ui') ?? document.body;
+      root.appendChild(el);
+    }
+    const btn = el;
+    const draw = () => { btn.innerHTML = this.muted ? SPEAKER_OFF : SPEAKER_ON; btn.classList.toggle('off', this.muted); };
+    btn.onpointerdown = (ev) => { ev.preventDefault(); ev.stopPropagation(); this.toggleMute(scene); draw(); };
+    btn.style.display = '';
     draw();
-    const zone = scene.add.zone(x, y, 22, 22).setInteractive().setScrollFactor(0);
-    zone.on('pointerdown', (_p: unknown, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => { ev.stopPropagation(); this.toggleMute(scene); draw(); });
     scene.input.keyboard?.on('keydown-M', () => { this.toggleMute(scene); draw(); });
-    return zone;
+    scene.events.once('shutdown', () => { btn.onpointerdown = null; });
+  },
+
+  apply(scene: Phaser.Scene) {
+    scene.sound.mute = this.muted;
+    scene.sound.volume = this.muted ? 0 : 1;
   },
 
   sfx(scene: Phaser.Scene, key: string, volume = 0.5, detune = 0) {
     scene.sound.play(key, { volume, detune: detune + Phaser.Math.Between(-60, 60) });
   },
 };
+
+const SPEAKER = '<svg viewBox="0 0 16 16" width="100%" height="100%"><path d="M2 6h3l4-3v10l-4-3H2z" fill="#fff"/>';
+const SPEAKER_ON = SPEAKER + '<path d="M11 5.5a3.5 3.5 0 0 1 0 5M12.5 3.5a6 6 0 0 1 0 9" stroke="#fff" stroke-width="1.3" fill="none" stroke-linecap="round"/></svg>';
+const SPEAKER_OFF = SPEAKER + '<path d="M11 6l4 4M15 6l-4 4" stroke="#ff6060" stroke-width="1.6" stroke-linecap="round"/></svg>';
