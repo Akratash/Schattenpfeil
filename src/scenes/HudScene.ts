@@ -86,7 +86,7 @@ export class HudScene extends Phaser.Scene {
     const key = State.ups.join(',');
     if (key !== this.buffKey) {
       this.buffKey = key;
-      UI.setBuffs(UPGRADES.filter((u) => State.ups.includes(u.id)).map((u) => ({ name: u.name, level: State.ups.filter((x2) => x2 === u.id).length, max: u.max })));
+      UI.setBuffs(UPGRADES.filter((u) => State.ups.includes(u.id)).map((u) => ({ id: u.id, name: u.name, level: State.ups.filter((x2) => x2 === u.id).length })));
     }
 
     const touch = this.world.controls.usingTouch;

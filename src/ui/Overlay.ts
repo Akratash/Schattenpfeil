@@ -6,7 +6,10 @@ import type Phaser from 'phaser';
  * Bildschirmaufloesung gezeichnet. Groessen sind in Spielpixeln angegeben (var(--u)).
  */
 export interface Choice { id: string; name: string; desc: string; level: number; max: number }
-export interface Buff { name: string; level: number; max: number }
+export interface Buff { id: string; name: string; level: number }
+
+/** Symbol einer Verbesserung (aus dem Grafikpaket, siehe tools/import-pack.mjs). */
+export const iconUrl = (id: string) => `assets/pack/icons/${id}.png`;
 
 const CSS = `
 #ui { position: fixed; pointer-events: none; font-family: Arial, Roboto, "Helvetica Neue", sans-serif; color: #fff; overflow: hidden; }
@@ -41,9 +44,12 @@ const CSS = `
 #ui .banner { position: absolute; left: 0; right: 0; top: 26%; text-align: center; transition: opacity .6s; text-shadow: 0 calc(var(--u) * 1px) calc(var(--u) * 2px) #000c; }
 #ui .banner h1 { margin: 0; font-size: calc(var(--u) * 20px); color: #ffe9b0; }
 #ui .banner div { font-size: calc(var(--u) * 8px); color: #fff; margin-top: calc(var(--u) * 2px); }
-#ui .buffs { position: absolute; left: calc(var(--u) * 6px); top: calc(var(--u) * 52px); display: flex; flex-direction: column; gap: calc(var(--u) * 2px); }
-#ui .buffs div { font-size: calc(var(--u) * 6.5px); background: #0007; border-radius: calc(var(--u) * 2px); padding: calc(var(--u) * 1px) calc(var(--u) * 4px); color: #e8e0ff; width: max-content; }
-#ui .buffs div span { color: #ffd98a; font-weight: bold; margin-left: calc(var(--u) * 3px); }
+#ui img.icon { image-rendering: pixelated; display: block; }
+#ui .buffs { position: absolute; left: calc(var(--u) * 5px); top: calc(var(--u) * 50px); display: flex; flex-wrap: wrap; gap: calc(var(--u) * 2px); width: calc(var(--u) * 96px); }
+#ui .buffs div { position: relative; width: calc(var(--u) * 15px); height: calc(var(--u) * 15px); background: #0008; border: calc(var(--u) * .6px) solid #ffffff30; border-radius: calc(var(--u) * 3px); display: flex; align-items: center; justify-content: center; }
+#ui .buffs img { height: calc(var(--u) * 12px); }
+#ui .buffs span { position: absolute; right: calc(var(--u) * -1.5px); bottom: calc(var(--u) * -2px); font-size: calc(var(--u) * 6px); font-weight: bold; color: #ffd98a; text-shadow: 0 0 calc(var(--u) * 1px) #000, 0 0 calc(var(--u) * 2px) #000; }
+#ui .card img { height: calc(var(--u) * 24px); margin: 0 auto; }
 #ui .lvl { position: absolute; left: calc(var(--u) * 6px); top: calc(var(--u) * 40px); font-size: calc(var(--u) * 7px); font-weight: bold; color: #b8e0ff; text-shadow: 0 0 calc(var(--u) * 2px) #000; }
 #ui .keys { position: absolute; left: calc(var(--u) * 6px); bottom: calc(var(--u) * 4px); font-size: calc(var(--u) * 6.5px); color: #fffc; text-shadow: 0 0 calc(var(--u) * 2px) #000; transition: opacity .8s; }
 #ui .over { position: absolute; inset: 0; background: #000; opacity: 0; transition: opacity .9s; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: auto; }
@@ -132,7 +138,7 @@ class Overlay {
     const opened = performance.now();
     const cards = choices.map((c, i) => {
       const pips = Array.from({ length: c.max }, (_, k) => `<i class="${k < c.level ? 'on' : k === c.level ? 'new' : ''}"></i>`).join('');
-      const el = this.add('card', `<div class="key">${i + 1}</div><div class="name">${esc(c.name)}</div><div class="desc">${esc(c.desc)}</div><div class="pips">${pips}</div>`, cardsEl as HTMLElement);
+      const el = this.add('card', `<div class="key">${i + 1}</div><img class="icon" src="${iconUrl(c.id)}" alt=""><div class="name">${esc(c.name)}</div><div class="desc">${esc(c.desc)}</div><div class="pips">${pips}</div>`, cardsEl as HTMLElement);
       el.addEventListener('pointerdown', (e) => { e.stopPropagation(); select(i); });
       return el;
     });
@@ -179,7 +185,7 @@ class Overlay {
   // ---------- Dauerhafte Anzeigen ----------
   setLevel(level: number, extra = '') { const t = `Stufe ${level}${extra}`; if (this.lvlEl.textContent !== t) this.lvlEl.textContent = t; }
   setBuffs(list: Buff[]) {
-    this.buffsEl.innerHTML = list.map((b) => `<div>${esc(b.name)}<span>${b.max > 1 ? `${b.level}/${b.max}` : '✓'}</span></div>`).join('');
+    this.buffsEl.innerHTML = list.map((b) => `<div title="${esc(b.name)}"><img class="icon" src="${iconUrl(b.id)}" alt=""><span>${b.level}</span></div>`).join('');
   }
   setKeys(text: string, visible: boolean) { this.keysEl.textContent = text; this.keysEl.style.opacity = visible ? '1' : '0'; }
 

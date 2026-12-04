@@ -36,6 +36,20 @@ const FILES = {
   'ui/dialog.png': 'Ui/Dialog/DialogBox.png',
   'ui/faceset-box.png': 'Ui/Dialog/FacesetBox.png',
   'ui/font.ttf': 'Ui/Font/NormalFont.ttf',
+  // Symbole fuer Verbesserungen (Truhenwahl und Buff-Leiste)
+  'icons/dmg.png': 'Items/Equipment/Weapon/Sword.png',
+  'icons/rate.png': 'Items/Object/Hourglass.png',
+  'icons/twin.png': 'Items/Projectile/Arrow.png',
+  'icons/pierce.png': 'Items/Projectile/Kunai.png',
+  'icons/crit.png': 'Items/Symbol/Vision.png',
+  'icons/frost.png': 'Items/Object/ScrollIce.png',
+  'icons/poison.png': 'Items/Object/ScrollPlant.png',
+  'icons/vamp.png': 'Items/Resource/GemRed.png',
+  'icons/speed.png': 'Items/Equipment/Shoes/BootsWinged.png',
+  'icons/energy.png': 'Items/Other/Moon.png',
+  'icons/volley.png': 'Items/Object/ScrollThunder.png',
+  'icons/shield.png': 'Items/Equipment/Weapon/Shield.png',
+  'icons/gold.png': 'Items/Other/Clover.png',
   // Musik
   'music/title.ogg': 'Audio/Musics/38 - Intro.ogg',
   'music/goldhain.ogg': 'Audio/Musics/35 - Adventure.ogg',
@@ -64,5 +78,11 @@ for (const [dst, src] of Object.entries(FILES)) {
   fs.copyFileSync(from, to);
 }
 
+// Herz-Symbol: volles Herz aus der HUD-Grafik (5. Bild, 16x16)
+{
+  const src = PNG.sync.read(fs.readFileSync(`${OUT}/items/heart.png`)), out = new PNG({ width: 16, height: 16 });
+  PNG.bitblt(src, out, 64, 0, 16, 16, 0, 0);
+  fs.writeFileSync(`${OUT}/icons/heart.png`, PNG.sync.write(out));
+}
 fs.copyFileSync(path.join(SRC, 'LICENSE.txt'), `${OUT}/LICENSE.txt`);
 console.log('Paket importiert nach', OUT);
