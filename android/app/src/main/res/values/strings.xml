@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Schattenpfeil</string>
+    <string name="title_activity_main">Schattenpfeil</string>
+    <string name="package_name">ch.schattenpfeil.game</string>
+    <string name="custom_url_scheme">ch.schattenpfeil.game</string>
+</resources>
