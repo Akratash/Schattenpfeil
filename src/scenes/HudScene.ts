@@ -48,10 +48,11 @@ export class HudScene extends Phaser.Scene {
     this.goldText = crispText(this, 20, 26, '0', { fontFamily: FONT, fontSize: '8px', color: '#ffe9a0', stroke: '#2a1a10', strokeThickness: 2 }).setOrigin(0, 0.5);
     this.touch = this.add.graphics();
     this.labels = this.buttons.map((b) => crispText(this, 0, 0, b.label, { fontFamily: FONT, fontSize: '8px', color: '#ffffffdd' }).setOrigin(0.5).setVisible(false));
-    this.keyHint = crispText(this, 6, this.scale.height - 4, 'WASD laufen  Leertaste schießen  K Hagel  L Rolle', { fontFamily: FONT, fontSize: '8px', color: '#ffffffcc', stroke: '#000000', strokeThickness: 2 }).setOrigin(0, 1);
+    this.keyHint = crispText(this, 6, this.scale.height - 4, 'WASD laufen  Leertaste schießen  K Hagel  L Rolle  M Ton', { fontFamily: FONT, fontSize: '8px', color: '#ffffffcc', stroke: '#000000', strokeThickness: 2 }).setOrigin(0, 1);
     this.time.delayedCall(12000, () => this.tweens.add({ targets: this.keyHint, alpha: 0, duration: 800 }));
 
-    this.input.on('pointerdown', (p: Phaser.Input.Pointer) => this.onDown(p));
+    const mute = Audio.addMuteButton(this);
+    this.input.on('pointerdown', (p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => { if (!over.includes(mute)) this.onDown(p); });
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => this.onMove(p));
     this.input.on('pointerup', (p: Phaser.Input.Pointer) => this.onUp(p));
     this.input.on('pointerupoutside', (p: Phaser.Input.Pointer) => this.onUp(p));
@@ -97,7 +98,7 @@ export class HudScene extends Phaser.Scene {
     const W = this.scale.width, H = this.scale.height;
     const box = this.add.image(0, 0, 'ui-dialog').setOrigin(0.5, 1);
     const t = crispText(this, -140, -44, '', { fontFamily: FONT, fontSize: '8px', color: '#3a2a22', lineSpacing: 3, wordWrap: { width: 280 } }).setOrigin(0, 0);
-    const more = crispText(this, 138, -8, '▼', { fontFamily: FONT, fontSize: '8px', color: '#a0603a' }).setOrigin(1, 1);
+    const more = crispText(this, 138, -8, 'v', { fontFamily: FONT, fontSize: '8px', color: '#a0603a' }).setOrigin(1, 1);
     this.tweens.add({ targets: more, y: -6, yoyo: true, repeat: -1, duration: 400 });
     this.dlg = this.add.container(W / 2, H - 6, [box, t, more]).setDepth(1000).setAlpha(0);
     this.tweens.add({ targets: this.dlg, alpha: 1, duration: 120 });

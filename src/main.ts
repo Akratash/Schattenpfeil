@@ -6,10 +6,12 @@ import { WorldScene } from './scenes/WorldScene';
 import { HudScene } from './scenes/HudScene';
 
 async function start() {
-  try {
-    const font = new FontFace('Pixel', 'url(assets/pack/ui/font.ttf)');
-    (document.fonts as unknown as { add(f: FontFace): void }).add(await font.load());
-  } catch { /* Schrift fehlt: Phaser nutzt dann eine Ersatzschrift */ }
+  // Pixel: Fliesstext (Tiny5, gut lesbar). PixelTitle: dicke Titelschrift aus dem Grafikpaket.
+  const fonts: [string, string][] = [['Pixel', 'assets/fonts/tiny5.woff2'], ['PixelTitle', 'assets/pack/ui/font.ttf']];
+  await Promise.all(fonts.map(async ([name, url]) => {
+    try { (document.fonts as unknown as { add(f: FontFace): void }).add(await new FontFace(name, `url(${url})`).load()); }
+    catch { /* Schrift fehlt: Phaser nutzt dann eine Ersatzschrift */ }
+  }));
 
   (window as unknown as { game: Phaser.Game }).game = new Phaser.Game({
     type: Phaser.AUTO,

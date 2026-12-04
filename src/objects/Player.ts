@@ -31,7 +31,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     scene.add.existing(this);
     scene.physics.add.existing(this);
     this.setOrigin(0.5, 1);
-    (this.body as Phaser.Physics.Arcade.Body).setSize(10, 6).setOffset(3, 10);
+    (this.body as Phaser.Physics.Arcade.Body).setSize(10, 6).setOffset(3, 18);
   }
 
   get rolling() { return this.rollT > 0; }

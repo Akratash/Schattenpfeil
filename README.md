@@ -20,6 +20,7 @@ Als Nächstes: Teil 2 (Dorf Mondhain mit Leuten und Händler), Teil 3 (erste Hö
 | Schießen (mit Zielhilfe) | Leertaste / J halten | A / R2 | Knopf „Schuss“ halten |
 | Rolle | L / Shift | B / L1 | Knopf „Rolle“ |
 | Pfeilhagel | K | X / Y | Knopf „Hagel“ |
+| Ton an/aus | M | – | Lautsprecher oben rechts |
 | Dialog weiter | Leertaste / Enter / E | A | Tippen |
 
 ## Entwickeln

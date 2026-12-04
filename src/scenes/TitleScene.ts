@@ -21,9 +21,9 @@ export class TitleScene extends Phaser.Scene {
     for (let x = -8; x < w; x += 18) this.add.image(x, h - 30 - (x * 7 % 13), 'tiles-nature', 'title-tree').setOrigin(0, 1).setTint(0x1a2e2a);
     for (let x = 0; x < w; x += 22) this.add.image(x, h - 6 - (x * 5 % 9), 'tiles-nature', 'title-tree').setOrigin(0, 1).setTint(0x0e1a16);
 
-    crispText(this, w / 2, 46, 'SCHATTENPFEIL', { fontSize: '32px', color: '#d8ccff', stroke: '#1a1030', strokeThickness: 6 }).setOrigin(0.5);
+    crispText(this, w / 2, 46, 'SCHATTENPFEIL', { fontFamily: 'PixelTitle', fontSize: '32px', color: '#d8ccff', stroke: '#1a1030', strokeThickness: 6 }).setOrigin(0.5);
     crispText(this, w / 2, 72, 'Die Splitter des Mondsteins', { fontSize: '8px', color: '#a8a0c8' }).setOrigin(0.5);
-    const nyra = this.add.sprite(w / 2, 128, 'nyra', 0).setScale(3).setOrigin(0.5, 1);
+    const nyra = this.add.sprite(w / 2, 130, 'nyra', 0).setScale(2).setOrigin(0.5, 1);
     nyra.play('nyra-walk-down');
     this.add.ellipse(w / 2, 127, 30, 8, 0x000000, 0.35).setDepth(-1);
 
@@ -31,7 +31,7 @@ export class TitleScene extends Phaser.Scene {
     const opts = hasSave ? ['Weiterspielen', 'Neues Abenteuer'] : ['Neues Abenteuer'];
     let sel = 0;
     const texts = opts.map((o, i) => crispText(this, w / 2, 148 + i * 16, o, { fontSize: '8px', color: '#ffe9a0', stroke: '#2a1a10', strokeThickness: 2 }).setOrigin(0.5).setInteractive({ useHandCursor: true }));
-    const cursor = crispText(this, 0, 0, '▶', { fontSize: '8px', color: '#ffe070' }).setOrigin(1, 0.5);
+    const cursor = crispText(this, 0, 0, '>', { fontSize: '8px', color: '#ffe070' }).setOrigin(1, 0.5);
     const hl = () => { texts.forEach((t, i) => t.setColor(i === sel ? '#ffe070' : '#a89878')); cursor.setPosition(texts[sel].x - texts[sel].width / 2 - 6, texts[sel].y); };
     hl();
     crispText(this, w / 2, h - 8, 'Meilenstein 1 · Teil 1   Grafik und Musik: Pixel-boy & AAA (CC0)', { fontSize: '8px', color: '#6a6488' }).setOrigin(0.5, 1).setDepth(5);
@@ -45,6 +45,7 @@ export class TitleScene extends Phaser.Scene {
       this.cameras.main.once('camerafadeoutcomplete', () => { this.scene.start('Hud'); this.scene.start('World'); this.scene.bringToTop('Hud'); });
     };
     texts.forEach((t, i) => { t.on('pointerover', () => { sel = i; hl(); }); t.on('pointerup', () => start(i)); });
+    Audio.addMuteButton(this);
     // Nur eine Wahl: Tippen irgendwo startet (am Handy angenehmer).
     this.input.on('pointerup', (_p: unknown, over: unknown[]) => { if (!over.length && opts.length === 1) start(0); });
     const kb = this.input.keyboard!;

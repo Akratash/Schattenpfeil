@@ -14,11 +14,10 @@ export class BootScene extends Phaser.Scene {
     this.load.setPath('assets/');
     const P = 'pack/';
     const sheet = (key: string, file: string, fw = 16, fh = 16) => this.load.spritesheet(key, P + file, { frameWidth: fw, frameHeight: fh });
-    sheet('nyra', 'actors/nyra.png');
+    this.load.spritesheet('nyra', 'hero/nyra.png', { frameWidth: 16, frameHeight: 24 });
     sheet('wolf', 'actors/wolf.png');
     sheet('kobold', 'actors/kobold.png');
     sheet('gnoll', 'actors/gnoll.png');
-    this.load.image('nyra-face', P + 'actors/nyra-face.png');
     this.load.image('arrow', P + 'items/arrow.png');
     this.load.image('bow', P + 'items/bow.png');
     sheet('chest', 'items/chest.png');

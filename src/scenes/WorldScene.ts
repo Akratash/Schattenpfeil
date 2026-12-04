@@ -69,6 +69,7 @@ export class WorldScene extends Phaser.Scene {
     this.controls = new Controls(this);
     const sx = State.x > 0 ? State.x : this.spawn.x, sy = State.y > 0 ? State.y : this.spawn.y;
     this.player = new Player(this, sx, sy);
+    (this.player.body as Phaser.Physics.Arcade.Body).setCollideWorldBounds(true);
     this.player.findTarget = (x, y, range) => this.nearestEnemy(x, y, range);
     this.player.spawnArrow = (x, y, a) => this.fireArrow(x, y, a);
 
@@ -139,6 +140,7 @@ export class WorldScene extends Phaser.Scene {
   private addEnemy(kind: string, x: number, y: number) {
     const def = ENEMIES[kind]; if (!def) return;
     const e = new Enemy(this, x, y, kind, def);
+    (e.body as Phaser.Physics.Arcade.Body).setCollideWorldBounds(true);
     e.throwAt = (en, tx, ty) => this.enemyShot(en, tx, ty);
     e.onPoison = (en, dmg) => this.damageEnemy(en, dmg, en.x, en.y - 1, false, '#a0ff70');
     this.enemies.push(e);
