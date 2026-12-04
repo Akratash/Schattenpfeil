@@ -27,6 +27,8 @@ jobs:
     name: Android-APK
     runs-on: ubuntu-latest
     needs: web
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -49,3 +51,15 @@ jobs:
         with:
           name: schattenpfeil-apk
           path: android/app/build/outputs/apk/debug/*.apk
+      # Feste Download-Adresse ohne GitHub-Konto (nur bei öffentlichem Repository):
+      # https://github.com/<owner>/<repo>/releases/download/test/schattenpfeil.apk
+      - name: Test-Release aktualisieren
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk schattenpfeil.apk
+          gh release delete test --yes --cleanup-tag --repo "$GITHUB_REPOSITORY" || true
+          gh release create test schattenpfeil.apk --repo "$GITHUB_REPOSITORY" --prerelease --target "$SHA" \
+            --title "Testversion" --notes "Neueste Test-APK (Stand ${SHA::7}). Herunterladen: schattenpfeil.apk unten, auf dem Handy öffnen und installieren."

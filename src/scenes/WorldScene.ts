@@ -637,7 +637,7 @@ export class WorldScene extends Phaser.Scene {
     let tx = Math.floor(x / 16), ty = Math.floor(y / 16);
     // Raetsel schon geloest: Block steht auf der Platte
     if (State.has(group)) { const pl = this.plates.find((p) => p.group === group); if (pl) { tx = pl.tx; ty = pl.ty; } }
-    const img = this.add.image(tx * 16 + 8, ty * 16 + 8, 'dungeon', 35).setDepth(ty * 16 + 16);
+    const img = this.add.image(tx * 16 + 8, ty * 16 + 8, 'dungeon', 44).setDepth(ty * 16 + 16);
     const body = this.solids.create(tx * 16 + 8, ty * 16 + 8, undefined) as Phaser.Physics.Arcade.Image;
     body.setVisible(false).setDisplaySize(16, 16).refreshBody();
     this.blocks.push({ img, body, tx, ty, sx: Math.floor(x / 16), sy: Math.floor(y / 16), group, moving: false });
@@ -661,14 +661,24 @@ export class WorldScene extends Phaser.Scene {
     let pushing = false;
     for (const b of this.blocks) {
       if (b.moving) continue;
+      // Grosszuegig, damit es auch mit dem Touch-Stick klappt: Hauptrichtung zaehlt, Stick muss nicht ganz durchgedrueckt sein.
       const bx = b.tx * 16, by = b.ty * 16, cy = p.y - 3;
+      const horiz = Math.abs(mv.x) >= Math.abs(mv.y);
+      const strong = Math.max(Math.abs(mv.x), Math.abs(mv.y)) > 0.3;
+      const rowOk = cy > by - 5 && cy < by + 21, colOk = p.x > bx - 5 && p.x < bx + 21;
+      // Wer auf den Block zulaeuft, wird sanft auf seine Reihe/Spalte gezogen (Touch-Stick ist nie ganz gerade).
+      const pb0 = p.body as Phaser.Physics.Arcade.Body;
+      if (strong && horiz && rowOk && ((mv.x > 0 && bx - (p.x + 5) < 20 && bx - (p.x + 5) > -4) || (mv.x < 0 && (p.x - 5) - (bx + 16) < 20 && (p.x - 5) - (bx + 16) > -4))) pb0.setVelocityY((by + 11 - p.y) * 10);
+      if (strong && !horiz && colOk && ((mv.y > 0 && by - p.y < 20 && by - p.y > -4) || (mv.y < 0 && (p.y - 6) - (by + 16) < 20 && (p.y - 6) - (by + 16) > -4))) pb0.setVelocityX((bx + 8 - p.x) * 10);
       let dx = 0, dy = 0;
-      if (mv.x > 0.6 && Math.abs(p.x + 5 - bx) < 3 && cy > by - 2 && cy < by + 18) dx = 1;
-      else if (mv.x < -0.6 && Math.abs(p.x - 5 - (bx + 16)) < 3 && cy > by - 2 && cy < by + 18) dx = -1;
-      else if (mv.y > 0.6 && Math.abs(p.y - by) < 3 && p.x > bx - 2 && p.x < bx + 18) dy = 1;
-      else if (mv.y < -0.6 && Math.abs(p.y - 6 - (by + 16)) < 3 && p.x > bx - 2 && p.x < bx + 18) dy = -1;
+      if (strong && horiz && mv.x > 0 && Math.abs(p.x + 5 - bx) < 5 && rowOk) dx = 1;
+      else if (strong && horiz && mv.x < 0 && Math.abs(p.x - 5 - (bx + 16)) < 5 && rowOk) dx = -1;
+      else if (strong && !horiz && mv.y > 0 && Math.abs(p.y - by) < 5 && colOk) dy = 1;
+      else if (strong && !horiz && mv.y < 0 && Math.abs(p.y - 6 - (by + 16)) < 5 && colOk) dy = -1;
       if (!dx && !dy) continue;
       pushing = true;
+      // Beim Schieben nicht seitlich am Block abrutschen
+      if (dx) pb0.setVelocityY((by + 11 - p.y) * 10); else pb0.setVelocityX((bx + 8 - p.x) * 10);
       this.pushT += dt;
       if (this.pushT < 0.25) continue;
       this.pushT = 0;
