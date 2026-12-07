@@ -3,16 +3,38 @@ import { State } from '../systems/State';
 /** Aktuelles Ziel fuer die Anzeige oben links, abhaengig vom Spielstand. */
 export function currentGoal(): string {
   const boss = State.bosses.includes('grimmzahn');
+  const m = State.map;
   let main: string;
-  if (State.has('land1-done')) main = 'Land 1 geschafft! Land 2 folgt bald.';
-  else if (boss) main = State.map === 'mondhain' ? 'Bring den Mondsplitter zu Bertram (Haus im Norden)' : 'Bring den Mondsplitter zu Bertram nach Mondhain (Westen)';
-  else if (!State.has('intro')) main = State.map === 'mondhain' ? 'Sprich mit Ältestem Bertram (Haus im Norden)' : 'Sprich mit Ältestem Bertram in Mondhain';
-  else if (State.map === 'mondhain') main = 'Geh nach Osten in den Goldhainwald';
-  else if (State.map === 'goldhain') main = 'Finde Grimmzahns Höhle ganz im Osten';
+  if (State.has('land2-done')) main = 'Land 2 geschafft! Land 3 folgt bald.';
+  else if (State.has('splitter-2')) main = m === 'mondhain' ? 'Bring den zweiten Splitter zu Bertram' : 'Bring den zweiten Splitter zu Bertram nach Mondhain';
+  else if (State.has('land1-done')) {
+    if (m === 'mondhain') main = State.has('quest-sumpf') ? 'Geh nach Süden in die Nebelsümpfe' : 'Sprich mit Ältestem Bertram (Haus im Norden)';
+    else if (m === 'goldhain' || m === 'hoehle') main = 'Die Nebelsümpfe liegen südlich von Mondhain';
+    else if (m === 'nebel') main = 'Finde den Moortempel im Südosten';
+    else if (!State.has('tempel-kristall')) main = 'Triff alle drei Kristalle schnell hintereinander';
+    else if (!State.has('tempel-stein')) main = 'Schieb beide Steinblöcke auf die Platten';
+    else if (!State.has('feuerpfeile')) main = 'Hol dir den Schatz aus der Kammer';
+    else if (!State.has('tempel-dunkel')) main = 'Entzünde die vier Feuerschalen im Dunkeln';
+    else if (!State.has('key-quakmor')) main = 'Hol den Schlüssel aus der Truhe';
+    else main = 'Besiege Quakmor';
+  }
+  else if (boss) main = m === 'mondhain' ? 'Bring den Mondsplitter zu Bertram (Haus im Norden)' : 'Bring den Mondsplitter zu Bertram nach Mondhain (Westen)';
+  else if (!State.has('intro')) main = m === 'mondhain' ? 'Sprich mit Ältestem Bertram (Haus im Norden)' : 'Sprich mit Ältestem Bertram in Mondhain';
+  else if (m === 'mondhain') main = 'Geh nach Osten in den Goldhainwald';
+  else if (m === 'goldhain') main = 'Finde Grimmzahns Höhle ganz im Osten';
   else if (!State.has('hoehle-feuer')) main = 'Entzünde beide Feuerschalen mit Pfeilen';
   else if (!State.has('hoehle-stein')) main = 'Schieb den Steinblock auf die Druckplatte';
   else if (!State.has('key-grimmzahn')) main = 'Hol den Schlüssel aus der Truhe';
   else main = 'Besiege Grimmzahn';
-  const side = State.has('quest-ring') && !State.has('ring-done') ? (State.has('ring') ? '\nNebenaufgabe: Bring Hilde ihren Ring' : '\nNebenaufgabe: Hildes Ring (Süden, hinter dem Teich)') : '';
-  return main + side;
+
+  // Nebenaufgaben (hoechstens zwei anzeigen)
+  const side: string[] = [];
+  if (State.has('quest-ring') && !State.has('ring-done')) side.push(State.has('ring') ? 'Bring Hilde ihren Ring' : 'Hildes Ring (Süden, hinter dem Teich)');
+  if (State.has('quest-katze') && !State.has('katze-done')) side.push(State.has('katze') ? 'Bring Mimi zu Lio' : 'Lios Katze Mimi (Sumpf, Südwesten)');
+  if (State.has('quest-schleim') && !State.has('schleim-done')) side.push(State.has('schleim-erledigt') ? 'Zurück zu Jäger Konrad' : `Moorschleime ${Math.min(8, State.counts.schleim ?? 0)}/8`);
+  if (State.has('quest-blueten') && !State.has('blueten-done')) {
+    const n = ['bluete1', 'bluete2', 'bluete3'].filter((b) => State.has(b)).length;
+    side.push(n >= 3 ? 'Bring Morla die Blüten' : `Irrlichtblüten ${n}/3`);
+  }
+  return main + side.slice(0, 2).map((x) => '\nNebenaufgabe: ' + x).join('');
 }

@@ -10,7 +10,15 @@ type Mode = 'sleep' | 'intro' | 'stalk' | 'windup' | 'dash' | 'stunned' | 'jump'
  * - Sprung: springt auf Nyras Position, Schockwelle beim Aufprall (ab halber Kraft auch Steinsplitter).
  * - Prankenhieb: wenn Nyra nah ist.
  */
+/** Aussehen und Eigenheiten je Boss. */
+const LOOK: Record<string, { anim: string; frame: number; body: [number, number, number, number]; shadow: number; jumpChance: number; summon: string }> = {
+  grimmzahn: { anim: 'boss', frame: 60, body: [30, 16, 15, 38], shadow: 34, jumpChance: 0.5, summon: '' },
+  quakmor: { anim: 'frog', frame: 40, body: [26, 12, 7, 26], shadow: 30, jumpChance: 0.65, summon: 'schleim' },
+};
+
 export class Boss extends Enemy {
+  readonly id: string;
+  private look: (typeof LOOK)[string];
   phase: Mode = 'sleep';
   private t = 0;
   private dir = new Phaser.Math.Vector2();
@@ -26,21 +34,29 @@ export class Boss extends Enemy {
   onShards: (x: number, y: number, n: number) => void = () => {};
   onSwipe: (x: number, y: number, dx: number, dy: number) => void = () => {};
   onWake: () => void = () => {};
+  /** Ruft Helfer herbei (Quakmor: Moorschleime). */
+  onSummon: (kind: string, x: number, y: number) => void = () => {};
 
-  constructor(scene: Phaser.Scene, x: number, y: number) {
-    super(scene, x, y, 'grimmzahn', ENEMIES.grimmzahn);
+  constructor(scene: Phaser.Scene, x: number, y: number, id = 'grimmzahn') {
+    super(scene, x, y, id, ENEMIES[id]);
+    this.id = id;
+    this.look = LOOK[id] ?? LOOK.grimmzahn;
+    const b = this.look.body;
+    this.setTexture(`${this.look.anim}-idle`, 0);
     this.setOrigin(0.5, 0.92);
-    (this.body as Phaser.Physics.Arcade.Body).setSize(30, 16).setOffset(15, 38).setImmovable(true);
-    this.shadow.setSize(34, 10);
-    this.setFrame(0);
+    (this.body as Phaser.Physics.Arcade.Body).setSize(b[0], b[1]).setOffset(b[2], b[3]).setImmovable(true);
+    this.shadow.setSize(this.look.shadow, 10);
   }
+
+  /** Spielt eine Animation dieses Bosses (idle, charge, roar, attack, jump). */
+  private anim(name: string) { this.play(`${this.look.anim}-${name}`); }
 
   get maxHp() { return this.def.hp; }
   get phase2() { return this.hp <= this.def.hp / 2; }
   override get charging() { return this.phase === 'dash'; }
   get airborne() { return this.phase === 'jump'; }
 
-  wake() { if (this.phase === 'sleep') { this.phase = 'intro'; this.t = 1.4; this.play('boss-roar'); this.onWake(); } }
+  wake() { if (this.phase === 'sleep') { this.phase = 'intro'; this.t = 1.4; this.anim('roar'); this.onWake(); } }
 
   override tick(dt: number, px: number, py: number) {
     if (this.dead) return;
@@ -77,7 +93,7 @@ export class Boss extends Enemy {
           this.clearTint();
           this.phase = 'dash'; this.t = 0.75;
           this.dir.set(px - this.x, py - this.y).normalize();
-          this.play('boss-roar');
+          this.anim('roar');
         }
         break;
       case 'dash': {
@@ -91,20 +107,20 @@ export class Boss extends Enemy {
           break;
         }
         if (this.t <= 0) {
-          if (this.phase2 && this.dashes < 1) { this.dashes++; this.phase = 'windup'; this.t = 0.35; this.play('boss-charge'); }
-          else { this.dashes = 0; this.phase = 'stalk'; this.t = 0.8 * fast; this.play('boss-idle'); }
+          if (this.phase2 && this.dashes < 1) { this.dashes++; this.phase = 'windup'; this.t = 0.35; this.anim('charge'); }
+          else { this.dashes = 0; this.phase = 'stalk'; this.t = 0.8 * fast; this.anim('idle'); }
         }
         break;
       }
       case 'stunned':
-        if (this.t <= 0) { this.clearTint(); this.phase = 'stalk'; this.t = 0.6; this.play('boss-idle'); }
+        if (this.t <= 0) { this.clearTint(); this.phase = 'stalk'; this.t = 0.6; this.anim('idle'); }
         break;
       case 'jump': {
         this.jumpT += dt;
         const k = Math.min(1, this.jumpT / 0.8);
         const x = Phaser.Math.Linear(this.jumpFrom.x, this.jumpTo.x, k), y = Phaser.Math.Linear(this.jumpFrom.y, this.jumpTo.y, k);
         body.reset(x, y);
-        this.setDisplayOrigin(30, 55 + Math.sin(k * Math.PI) * 40);
+        this.setDisplayOrigin(this.look.frame / 2, this.look.frame * 0.92 + Math.sin(k * Math.PI) * 40);
         if (k >= 1) {
           this.setOrigin(0.5, 0.92);
           body.checkCollision.none = false;
@@ -112,7 +128,8 @@ export class Boss extends Enemy {
           this.scene.cameras.main.shake(250, 0.012);
           this.onShockwave(this.x, this.y, this.phase2 ? 54 : 44);
           if (this.phase2) this.onShards(this.x, this.y - 10, 10);
-          this.phase = 'stalk'; this.t = 1.0 * fast; this.play('boss-idle');
+          if (this.look.summon && (this.phase2 ? Math.random() < 0.6 : Math.random() < 0.25)) this.onSummon(this.look.summon, this.x, this.y);
+          this.phase = 'stalk'; this.t = 1.0 * fast; this.anim('idle');
         }
         break;
       }
@@ -121,7 +138,7 @@ export class Boss extends Enemy {
           this.hitDone = true;
           this.onSwipe(this.x, this.y, this.dir.x, this.dir.y);
         }
-        if (this.t <= 0) { this.phase = 'stalk'; this.t = 0.7 * fast; this.play('boss-idle'); }
+        if (this.t <= 0) { this.phase = 'stalk'; this.t = 0.7 * fast; this.anim('idle'); }
         break;
     }
     this.shadow.setPosition(this.x, this.y - 1).setDepth(this.y - 1).setScale(this.phase === 'jump' ? 0.7 : 1);
@@ -132,7 +149,7 @@ export class Boss extends Enemy {
   private next(dist: number) {
     const r = Math.random();
     if (dist < 40) { this.startSwipe(this.x + this.dir.x, this.y + this.dir.y); return; }
-    if (r < 0.5) { this.phase = 'windup'; this.t = this.phase2 ? 0.5 : 0.75; this.play('boss-charge'); }
+    if (r >= this.look.jumpChance) { this.phase = 'windup'; this.t = this.phase2 ? 0.5 : 0.75; this.anim('charge'); }
     else this.startJump();
   }
 
@@ -140,7 +157,7 @@ export class Boss extends Enemy {
     this.dir.set(px - this.x, py - this.y).normalize();
     this.setFlipX(this.dir.x < 0);
     this.phase = 'swipe'; this.t = 0.5; this.hitDone = false;
-    this.play('boss-attack');
+    this.anim('attack');
   }
 
   private startJump() {
@@ -149,7 +166,7 @@ export class Boss extends Enemy {
     this.jumpFrom.set(this.x, this.y); this.jumpTo.set(target.x, target.y);
     (this.body as Phaser.Physics.Arcade.Body).checkCollision.none = true;
     this.marker = this.scene.add.ellipse(target.x, target.y, 60, 22, 0xff3030, 0.35).setDepth(target.y - 2);
-    this.play('boss-jump');
+    this.anim('jump');
   }
 
   override hit(dmg: number) {

@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { PLAYER, ULTIMATE, levelFromXp } from '../config/game';
-import { UPGRADES, type Upgrade } from '../config/upgrades';
+import { UPGRADES, TALENTS, type Upgrade } from '../config/upgrades';
 import { State } from '../systems/State';
 import { Audio } from '../systems/Audio';
 import { crispText } from '../systems/text';
@@ -82,10 +82,13 @@ export class HudScene extends Phaser.Scene {
     const ultTxt = lv.level >= ULTIMATE.level ? (pl.ultCooldown > 0 ? ` · Ulti ${Math.ceil(pl.ultCooldown)} s` : ' · Ulti bereit') : '';
     UI.setLevel(lv.level, ultTxt);
     UI.setGoal(currentGoal());
-    const key = State.ups.join(',');
+    const key = State.ups.join(',') + '|' + State.talents.join(',') + (State.stats.fire ? 'f' : '');
     if (key !== this.buffKey) {
       this.buffKey = key;
-      UI.setBuffs(UPGRADES.filter((u) => State.ups.includes(u.id)).map((u) => ({ id: u.id, name: u.name, level: State.ups.filter((x2) => x2 === u.id).length })));
+      const all = [...UPGRADES, ...TALENTS], have = [...State.ups, ...State.talents];
+      const list = all.filter((u) => have.includes(u.id)).map((u) => ({ id: u.id, name: u.name, level: have.filter((x2) => x2 === u.id).length }));
+      if (State.stats.fire) list.unshift({ id: 'feuer', name: 'Feuerpfeile', level: 1 });
+      UI.setBuffs(list);
     }
 
     const touch = this.world.controls.usingTouch;
@@ -98,7 +101,7 @@ export class HudScene extends Phaser.Scene {
     };
     const view = this.buttons.filter((b) => b.id !== 'ult' || lv.level >= ULTIMATE.level).map((b) => {
       const pos = this.btnPos(b), [icon, iconH, rotate] = ICON[b.id];
-      const usable = b.id === 'roll' ? pl.energy >= PLAYER.rollCost : b.id === 'volley' ? pl.energy >= PLAYER.volleyCost : b.id === 'ult' ? pl.ultCooldown <= 0 : true;
+      const usable = b.id === 'roll' ? pl.energy >= PLAYER.rollCost * State.stats.rollCost : b.id === 'volley' ? pl.energy >= PLAYER.volleyCost * State.stats.volleyCost : b.id === 'ult' ? pl.ultCooldown <= 0 : true;
       const down = (b.id === 'shoot' && c.touchShoot) || (b.id === 'ult' && this.ultId >= 0);
       return { id: b.id, label: b.label, icon, iconH, rotate, x: Math.round(pos.x), y: Math.round(pos.y), r: b.r, usable, down, cooldown: b.id === 'ult' && pl.ultCooldown > 0 ? Math.ceil(pl.ultCooldown) : 0 };
     });
@@ -123,11 +126,12 @@ export class HudScene extends Phaser.Scene {
   advance() { UI.advance(); }
   banner(title: string, sub: string) { UI.banner(title, sub); }
   toast(text: string) { UI.toast(text); }
-  choose(title: string, choices: Upgrade[], onPick: (id: string) => void) {
+  choose(title: string, choices: Upgrade[], onPick: (id: string) => void, talent = false) {
     if (!choices.length) return;
     this.releaseTouch();
     UI.setTouch(null);
-    UI.choose(title, 'Wähle eine Verbesserung', choices.map((u) => ({ id: u.id, name: u.name, desc: u.desc, level: State.ups.filter((x) => x === u.id).length, max: u.max })), onPick);
+    const have = talent ? State.talents : State.ups;
+    UI.choose(title, talent ? 'Wähle ein Talent (bleibt für immer)' : 'Wähle eine Verbesserung', choices.map((u) => ({ id: u.id, name: u.name, desc: u.desc, level: have.filter((x) => x === u.id).length, max: u.max })), onPick);
   }
   shop(...args: Parameters<typeof UI.shop>) { this.releaseTouch(); UI.setTouch(null); UI.shop(...args); }
   gameOver(then: () => void) { this.releaseTouch(); UI.gameOver(then); }

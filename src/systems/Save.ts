@@ -14,6 +14,8 @@ export interface SaveData {
   flags?: string[];
   spawn?: string;
   shop?: { heart: number; scroll: number };
+  talents?: string[];
+  counts?: Record<string, number>;
 }
 
 export const Save = {

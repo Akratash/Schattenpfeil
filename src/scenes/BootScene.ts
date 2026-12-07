@@ -1,6 +1,8 @@
 import Phaser from 'phaser';
 import { DIR_COL } from '../config/game';
 
+const NPC_SPRITES = ['aeltester', 'hilde', 'kind', 'jaeger', 'frau', 'bauer', 'morla'];
+
 /** Laedt alle Dateien und legt Animationen an. */
 export class BootScene extends Phaser.Scene {
   constructor() { super('Boot'); }
@@ -19,7 +21,7 @@ export class BootScene extends Phaser.Scene {
     sheet('wolf', 'actors/wolf.png');
     sheet('kobold', 'actors/kobold.png');
     sheet('gnoll', 'actors/gnoll.png');
-    sheet('merchant', 'actors/merchant.png');
+
     for (const k of ['idle', 'attack', 'charge', 'jump']) sheet(`boss-${k}`, `actors/boss-${k}.png`, 60, 60);
     this.load.image('arrow', P + 'items/arrow.png');
     this.load.image('bow', P + 'items/bow.png');
@@ -40,19 +42,27 @@ export class BootScene extends Phaser.Scene {
     this.load.image('tiles-element', P + 'tiles/element.png');
     this.load.image('tiles-house', P + 'tiles/house.png');
     this.load.image('ring', P + 'items/ring.png');
-    for (const n of ['aeltester', 'hilde', 'kind', 'jaeger', 'frau', 'bauer']) sheet(`npc-${n}`, `actors/npc-${n}.png`);
+    for (const n of NPC_SPRITES) this.load.spritesheet(`npc-${n}`, `hero/npc-${n}.png`, { frameWidth: 16, frameHeight: 24 });
+    for (const k of ['schleim', 'natter', 'kappa', 'panzer']) sheet(k, `actors/${k}.png`);
+    sheet('frog-idle', 'actors/frog-idle.png', 40, 40);
+    sheet('frog-charge', 'actors/frog-charge.png', 40, 40);
+    sheet('frog-jump', 'actors/frog-jump.png', 40, 40);
+    sheet('frog-attack', 'actors/frog-attack.png', 40, 40);
+    sheet('cat', 'actors/cat.png', 22, 17);
+    sheet('bigchest', 'items/bigchest.png', 16, 14);
+    sheet('nature16', 'tiles/nature.png');
     this.load.tilemapTiledJSON('goldhain', 'maps/goldhain.json');
     this.load.tilemapTiledJSON('hoehle', 'maps/hoehle.json');
-    this.load.tilemapTiledJSON('mondhain', 'maps/mondhain.json');
+    for (const m of ['mondhain', 'nebel', 'tempel']) this.load.tilemapTiledJSON(m, `maps/${m}.json`);
     this.load.audio('music-title', P + 'music/title.ogg');
     this.load.audio('music-goldhain', P + 'music/goldhain.ogg');
-    for (const m of ['cave', 'fight', 'victory', 'mondhain']) this.load.audio(`music-${m}`, `${P}music/${m}.ogg`);
-    for (const s of ['shoot', 'volley', 'roll', 'hit', 'hurt', 'kill', 'coin', 'heart', 'chest', 'pick', 'accept', 'text', 'gameover', 'grass', 'impact', 'impact2', 'powerup', 'fire', 'solve', 'unlock']) this.load.audio(`sfx-${s}`, `${P}sfx/${s}.ogg`);
+    for (const m of ['cave', 'fight', 'victory', 'mondhain', 'nebel', 'tempel', 'boss2']) this.load.audio(`music-${m}`, `${P}music/${m}.ogg`);
+    for (const s of ['shoot', 'volley', 'roll', 'hit', 'hurt', 'kill', 'coin', 'heart', 'chest', 'pick', 'accept', 'text', 'gameover', 'grass', 'impact', 'impact2', 'powerup', 'fire', 'solve', 'unlock', 'boom', 'splash', 'crystal', 'levelup']) this.load.audio(`sfx-${s}`, `${P}sfx/${s}.ogg`);
   }
 
   create() {
     const a = this.anims;
-    for (const key of ['nyra', 'wolf', 'kobold', 'gnoll']) {
+    for (const key of ['nyra', 'wolf', 'kobold', 'gnoll', 'schleim', 'natter', 'kappa', 'panzer']) {
       for (const [dir, col] of Object.entries(DIR_COL)) {
         a.create({ key: `${key}-walk-${dir}`, frames: a.generateFrameNumbers(key, { frames: [col, col + 4, col + 8, col + 12] }), frameRate: key === 'wolf' ? 10 : 8, repeat: -1 });
       }
@@ -63,6 +73,13 @@ export class BootScene extends Phaser.Scene {
     a.create({ key: 'boss-attack', frames: a.generateFrameNumbers('boss-attack', { start: 0, end: 3 }), frameRate: 10 });
     a.create({ key: 'boss-jump', frames: a.generateFrameNumbers('boss-jump', { start: 0, end: 4 }), frameRate: 7 });
     a.create({ key: 'fire', frames: a.generateFrameNumbers('fire', { start: 0, end: 7 }), frameRate: 12, repeat: -1 });
+    a.create({ key: 'frog-idle', frames: a.generateFrameNumbers('frog-idle', { start: 0, end: 4 }), frameRate: 7, repeat: -1 });
+    a.create({ key: 'frog-charge', frames: a.generateFrameNumbers('frog-charge', { start: 0, end: 6 }), frameRate: 12, repeat: -1 });
+    a.create({ key: 'frog-roar', frames: a.generateFrameNumbers('frog-attack', { frames: [0, 1, 2, 1, 2, 1] }), frameRate: 10, repeat: -1 });
+    a.create({ key: 'frog-attack', frames: a.generateFrameNumbers('frog-attack', { start: 0, end: 2 }), frameRate: 10 });
+    a.create({ key: 'frog-jump', frames: a.generateFrameNumbers('frog-jump', { start: 0, end: 5 }), frameRate: 8 });
+    a.create({ key: 'cat-sleep', frames: a.generateFrameNumbers('cat', { frames: [0, 1] }), frameRate: 1.2, repeat: -1 });
+    for (const n of NPC_SPRITES) a.create({ key: `npc-${n}-idle`, frames: a.generateFrameNumbers(`npc-${n}`, { frames: [0, 1] }), frameRate: 1.2 + (n.length % 3) * 0.2, repeat: -1 });
     a.create({ key: 'bartmann-idle', frames: a.generateFrameNumbers('bartmann', { frames: [0, 1] }), frameRate: 1.5, repeat: -1 });
     a.create({ key: 'coin-spin', frames: a.generateFrameNumbers('coin', { start: 0, end: 3 }), frameRate: 8, repeat: -1 });
     a.create({ key: 'smoke', frames: a.generateFrameNumbers('smoke', { start: 0, end: 5 }), frameRate: 16 });
@@ -72,6 +89,12 @@ export class BootScene extends Phaser.Scene {
     const col: Record<string, string> = { o: '#3a1020', r: '#e04050', w: '#ffd0d0' };
     HEART.forEach((row, y) => [...row].forEach((ch, x) => { if (col[ch]) { ctx.fillStyle = col[ch]; ctx.fillRect(x, y, 1, 1); } }));
     cv.refresh();
+    // Weicher Lichtpunkt fuer Pfeilspuren, Nebel und Explosionen
+    const dot = this.textures.createCanvas('glow', 16, 16)!, dc = dot.getContext();
+    const grad = dc.createRadialGradient(8, 8, 0, 8, 8, 8);
+    grad.addColorStop(0, 'rgba(255,255,255,1)'); grad.addColorStop(0.4, 'rgba(255,255,255,0.6)'); grad.addColorStop(1, 'rgba(255,255,255,0)');
+    dc.fillStyle = grad; dc.fillRect(0, 0, 16, 16); dot.refresh();
+    const px = this.textures.createCanvas('px', 2, 2)!; px.getContext().fillStyle = '#fff'; px.getContext().fillRect(0, 0, 2, 2); px.refresh();
     this.scene.start('Title');
   }
 }

@@ -48,8 +48,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
     if (this.frozen) { body.setVelocity(0, 0); this.animate(false); this.syncParts(); c.consumeRoll(); c.consumeVolley(); c.consumeUlt(); return; }
 
-    if (c.consumeRoll() && !this.rolling && this.energy >= PLAYER.rollCost) {
-      this.energy -= PLAYER.rollCost;
+    if (c.consumeRoll() && !this.rolling && this.energy >= PLAYER.rollCost * S.rollCost) {
+      this.energy -= PLAYER.rollCost * S.rollCost;
       this.rollVec.copy(c.move.lengthSq() > 0.01 ? c.move : this.facing).normalize();
       this.rollT = PLAYER.rollTime;
       Audio.sfx(this.scene, 'sfx-roll', 0.35);
@@ -66,7 +66,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       if (c.move.lengthSq() > 0.01) this.facing.copy(c.move).normalize();
     }
 
-    const aimAt = this.findTarget(this.x, this.y - 8, PLAYER.autoAimRange);
+    const aimAt = this.findTarget(this.x, this.y - 8, PLAYER.autoAimRange * (0.75 + S.range * 0.25));
     const aimAngle = aimAt ? Phaser.Math.Angle.Between(this.x, this.y - 8, aimAt.x, aimAt.y) : this.facing.angle();
 
     if (c.shoot && !this.rolling && this.cooldown <= 0) {
@@ -87,8 +87,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       this.spawnUltimate(this.x, this.y - 8, a);
     }
 
-    if (c.consumeVolley() && this.energy >= PLAYER.volleyCost) {
-      this.energy -= PLAYER.volleyCost;
+    if (c.consumeVolley() && this.energy >= PLAYER.volleyCost * S.volleyCost) {
+      this.energy -= PLAYER.volleyCost * S.volleyCost;
       const n = S.volley, spread = 1.1;
       for (let i = 0; i < n; i++) this.spawnArrow(this.x, this.y - 8, aimAngle + (i / (n - 1) - 0.5) * spread);
       this.shootAnim = 0.3;
