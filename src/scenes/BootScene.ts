@@ -15,6 +15,7 @@ export class BootScene extends Phaser.Scene {
     const P = 'pack/';
     const sheet = (key: string, file: string, fw = 16, fh = 16) => this.load.spritesheet(key, P + file, { frameWidth: fw, frameHeight: fh });
     this.load.spritesheet('nyra', 'hero/nyra.png', { frameWidth: 16, frameHeight: 24 });
+    this.load.spritesheet('bartmann', 'hero/bartmann.png', { frameWidth: 16, frameHeight: 24 });
     sheet('wolf', 'actors/wolf.png');
     sheet('kobold', 'actors/kobold.png');
     sheet('gnoll', 'actors/gnoll.png');
@@ -62,6 +63,7 @@ export class BootScene extends Phaser.Scene {
     a.create({ key: 'boss-attack', frames: a.generateFrameNumbers('boss-attack', { start: 0, end: 3 }), frameRate: 10 });
     a.create({ key: 'boss-jump', frames: a.generateFrameNumbers('boss-jump', { start: 0, end: 4 }), frameRate: 7 });
     a.create({ key: 'fire', frames: a.generateFrameNumbers('fire', { start: 0, end: 7 }), frameRate: 12, repeat: -1 });
+    a.create({ key: 'bartmann-idle', frames: a.generateFrameNumbers('bartmann', { frames: [0, 1] }), frameRate: 1.5, repeat: -1 });
     a.create({ key: 'coin-spin', frames: a.generateFrameNumbers('coin', { start: 0, end: 3 }), frameRate: 8, repeat: -1 });
     a.create({ key: 'smoke', frames: a.generateFrameNumbers('smoke', { start: 0, end: 5 }), frameRate: 16 });
     // Kleines Herz zum Aufsammeln (9x8, pixelgenau statt verkleinertem HUD-Herz)

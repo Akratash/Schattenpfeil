@@ -379,7 +379,8 @@ export class WorldScene extends Phaser.Scene {
 
   private addNpc(who: string, x: number, y: number) {
     this.add.ellipse(x, y + 7, 11, 4, 0x000000, 0.3).setDepth(y);
-    this.add.sprite(x, y + 8, who === 'merchant' ? 'merchant' : `npc-${who}`, 0).setOrigin(0.5, 1).setDepth(y + 8);
+    const spr = this.add.sprite(x, y + 8, who === 'merchant' ? 'bartmann' : `npc-${who}`, 0).setOrigin(0.5, 1).setDepth(y + 8);
+    if (who === 'merchant') spr.play('bartmann-idle');
     const z = this.solids.create(x, y + 4, undefined) as Phaser.Physics.Arcade.Image;
     z.setVisible(false).setDisplaySize(10, 6).refreshBody();
     this.npcs.push({ who, x, y, shown: false });
@@ -456,7 +457,7 @@ export class WorldScene extends Phaser.Scene {
       { id: 'heart', name: 'Herzstück', desc: '+1 Herz für immer (höchstens 3).', price: 60, icon: icon('heartpiece'), soldOut: State.shop.heart >= 3 ? 'Ausverkauft' : undefined },
       { id: 'scroll', name: 'Schriftrolle der Kunst', desc: 'Eine Verbesserung wählen, wie bei einer Truhe.', price: scrollPrice(), icon: icon('scroll') },
     ];
-    this.hud.shop('Fahrender Händler', '„Willkommen, Wanderin! Gold gegen gute Ware.“', () => ({ gold: State.gold, items: items() }), (id) => {
+    this.hud.shop('Ältester Bartmann', '„Ah, Nyra! Gold gegen gute Ware, wie immer.“', () => ({ gold: State.gold, items: items() }), (id) => {
       const it = items().find((i) => i.id === id)!;
       if (State.gold < it.price || it.soldOut) return;
       State.gold -= it.price;

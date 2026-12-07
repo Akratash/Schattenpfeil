@@ -62,7 +62,7 @@ export const NPCS: Record<string, { name: string; talk: () => Talk }> = {
     name: 'Bauer Jost',
     talk: () => ({ pages: [
       'Bauer Jost\nSeit der Mondstein zersprungen ist, wachsen meine Rüben ganz schief.',
-      'Bauer Jost\nGold findest du bei Monstern, in Truhen und manchmal im hohen Gras. Der Händler vor dem Laden nimmt es gern.',
+      'Bauer Jost\nGold findest du bei Monstern, in Truhen und manchmal im hohen Gras. Ältester Bartmann vor dem Laden nimmt es gern.',
     ] }),
   },
 };
