@@ -4,6 +4,7 @@ import { UPGRADES, type Upgrade } from '../config/upgrades';
 import { State } from '../systems/State';
 import { Audio } from '../systems/Audio';
 import { crispText } from '../systems/text';
+import { currentGoal } from '../config/quests';
 import { UI } from '../ui/Overlay';
 import type { WorldScene } from './WorldScene';
 
@@ -80,6 +81,7 @@ export class HudScene extends Phaser.Scene {
     // Stufe, Ulti-Bereitschaft, Buffs (HTML)
     const ultTxt = lv.level >= ULTIMATE.level ? (pl.ultCooldown > 0 ? ` · Ulti ${Math.ceil(pl.ultCooldown)} s` : ' · Ulti bereit') : '';
     UI.setLevel(lv.level, ultTxt);
+    UI.setGoal(currentGoal());
     const key = State.ups.join(',');
     if (key !== this.buffKey) {
       this.buffKey = key;

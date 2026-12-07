@@ -38,6 +38,11 @@ export class TitleScene extends Phaser.Scene {
     crispText(this, w / 2, h - 8, 'Meilenstein 1 · Teil 1   Grafik und Musik: Pixel-boy & AAA (CC0)', { fontSize: '8px', color: '#6a6488' }).setOrigin(0.5, 1).setDepth(5);
 
     let started = false;
+    // Letzter gespeicherter Fehler (fuer Tester: bitte fotografieren)
+    try {
+      const last = (JSON.parse(localStorage.getItem('schattenpfeil-errors') ?? '[]') as string[])[0];
+      if (last) crispText(this, 4, 4, `Letzter Fehler: ${last.slice(0, 140)}`, { fontSize: '8px', color: '#ff9090', wordWrap: { width: w - 8 } }).setDepth(10);
+    } catch { /* egal */ }
     let inOptions = false;
     const start = (i: number) => {
       if (started || inOptions) return;

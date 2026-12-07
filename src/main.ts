@@ -41,6 +41,7 @@ async function start() {
   });
   const game = (window as unknown as { game: Phaser.Game }).game;
   UI.attach(game);
+  guard(game);
   let t = 0;
   const relayout = () => {
     const f = fit();
@@ -51,3 +52,36 @@ async function start() {
   window.addEventListener('resize', () => { clearTimeout(t); t = window.setTimeout(relayout, 150); });
 }
 start();
+
+/**
+ * Fehler abfangen statt einfrieren: Ein Fehler in einem Bild soll nicht das ganze Spiel anhalten.
+ * Die Meldung erscheint kurz oben im Bild (für Screenshots) und wird gespeichert.
+ */
+const ERR_KEY = 'schattenpfeil-errors';
+const seen = new Set<string>();
+export function reportError(e: unknown) {
+  const err = e instanceof Error ? e : new Error(String(e));
+  const where = (err.stack ?? '').split('\n').slice(1, 3).map((l) => l.trim().replace(/https?:\/\/[^ )]*\//g, '')).join(' < ');
+  const text = `${err.message} @ ${where}`.slice(0, 300);
+  if (seen.has(text)) return;
+  seen.add(text);
+  try {
+    const list = JSON.parse(localStorage.getItem(ERR_KEY) ?? '[]') as string[];
+    list.unshift(`${new Date().toISOString().slice(0, 16)} ${text}`);
+    localStorage.setItem(ERR_KEY, JSON.stringify(list.slice(0, 5)));
+  } catch { /* egal */ }
+  UI.error(`Fehler (bitte Screenshot an Akratash): ${text}`);
+  console.error(err);
+}
+
+function guard(game: Phaser.Game) {
+  window.addEventListener('error', (ev) => reportError(ev.error ?? ev.message));
+  window.addEventListener('unhandledrejection', (ev) => reportError(ev.reason));
+  // Phaser ruft game.step einmal pro Bild auf. Wirft ein Bild einen Fehler, läuft das nächste trotzdem.
+  const step = game.step.bind(game);
+  game.step = (time: number, delta: number) => { try { step(time, delta); } catch (e) { reportError(e); } };
+  game.events.once('ready', () => {
+    const canvas = game.canvas;
+    canvas.addEventListener('webglcontextlost', () => reportError(new Error('Grafik (WebGL) verloren')));
+  });
+}

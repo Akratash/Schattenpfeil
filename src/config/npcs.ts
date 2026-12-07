@@ -4,7 +4,7 @@ import { State } from '../systems/State';
  * Dorfbewohner von Mondhain. Jede Seite ist ein Dialogfenster (erste Zeile = Name).
  * Die Texte haengen vom Spielstand ab (Flags in State.flags).
  */
-export interface Talk { pages: string[]; then?: 'intro' | 'quest-ring' | 'ring-reward' }
+export interface Talk { pages: string[]; then?: 'intro' | 'quest-ring' | 'ring-reward' | 'land1' }
 
 const boss = () => State.bosses.includes('grimmzahn');
 
@@ -13,7 +13,7 @@ export const NPCS: Record<string, { name: string; talk: () => Talk }> = {
     name: 'Ältester Bertram',
     talk: () => {
       const n = 'Ältester Bertram\n';
-      if (boss()) return { pages: [
+      if (boss()) return { then: State.has('land1-done') ? undefined : 'land1', pages: [
         n + 'Du hast Grimmzahn besiegt und den ersten Mondsplitter zurückgebracht! Der Mondstein leuchtet schon ein wenig heller.',
         n + 'Sieben Splitter fehlen noch. Der nächste soll in den Nebelsümpfen liegen. (Land 2 kommt bald.)',
       ] };
@@ -43,7 +43,7 @@ export const NPCS: Record<string, { name: string; talk: () => Talk }> = {
     name: 'Jäger Konrad',
     talk: () => {
       const n = 'Jäger Konrad\n';
-      if (boss()) return { pages: [n + 'Grimmzahn besiegt? Mit diesem kleinen Bogen? Respekt, Nyra.'] };
+      if (boss()) return { then: State.has('land1-done') ? undefined : 'land1', pages: [n + 'Grimmzahn besiegt? Mit diesem kleinen Bogen? Respekt, Nyra.'] };
       return { pages: [
         n + 'Im Wald streifen Wölfe in Rudeln umher. Bleib in Bewegung und weich mit der Rolle aus.',
         n + 'Die Kobolde werfen Speere aus der Ferne, und die Gnolle stürmen los, wenn sie rot werden. Dann schnell zur Seite!',

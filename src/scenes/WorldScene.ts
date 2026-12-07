@@ -397,6 +397,11 @@ export class WorldScene extends Phaser.Scene {
     const def = NPCS[who]; if (!def) return;
     const t = def.talk();
     this.talk(t.pages, `assets/pack/actors/face-${who}.png`, () => {
+      if (t.then === 'land1') {
+        State.flag('land1-done');
+        Audio.music(this, 'music-victory');
+        this.time.delayedCall(300, () => UI.ending('Land 1 geschafft!', 'Der erste Mondsplitter ist zurück in Mondhain.\nDanke fürs Testen! Land 2, die Nebelsümpfe, kommt bald.\n\nDu kannst weiter durch den Wald streifen, Truhen suchen und aufleveln.', () => Audio.music(this, 'music-mondhain')));
+      }
       if (t.then === 'intro') { State.flag('intro'); this.hud.toast('Ziel: Grimmzahns Höhle im Osten'); }
       if (t.then === 'quest-ring') { State.flag('quest-ring'); this.hud.toast('Neue Aufgabe: Hildes Mondring finden'); }
       if (t.then === 'ring-reward') {
@@ -524,6 +529,11 @@ export class WorldScene extends Phaser.Scene {
         this.tweens.add({ targets: trail, alpha: 0, duration: 500, onComplete: () => trail.destroy() });
       }
     } });
+  }
+
+  /** Etwas zeigen, sobald kein Dialog und keine Auswahl mehr offen ist. */
+  private whenFree(delay: number, fn: () => void) {
+    this.time.delayedCall(delay, () => { if (this.hud.blocking || this.dying) this.whenFree(500, fn); else fn(); });
   }
 
   // ---------- Kartenwechsel ----------
@@ -812,6 +822,7 @@ export class WorldScene extends Phaser.Scene {
       this.hud.banner('Grimmzahn besiegt!', 'Du hast den ersten Mondsplitter!');
       State.flag('splitter-1');
       this.addChest('truhe-grimmzahn', bx, by);
+      this.whenFree(2600, () => this.hud.dialog('Mondsplitter\nDer erste Splitter des Mondsteins! Hol dir noch die Belohnung aus der Truhe und bring den Splitter dann zu Ältestem Bertram nach Mondhain, ganz im Westen.'));
       for (const o of this.door ?? []) o.destroy();
       this.door = undefined;
       this.persist();

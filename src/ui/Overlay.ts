@@ -51,7 +51,11 @@ const CSS = `
 #ui .banner h1 { margin: 0; font-size: calc(var(--u) * 20px); color: #ffe9b0; }
 #ui .banner div { font-size: calc(var(--u) * 8px); color: #fff; margin-top: calc(var(--u) * 2px); }
 #ui img.icon { image-rendering: pixelated; display: block; }
-#ui .buffs { position: absolute; left: calc(var(--u) * 5px); top: calc(var(--u) * 50px); display: flex; flex-wrap: wrap; gap: calc(var(--u) * 2px); width: calc(var(--u) * 96px); }
+#ui .goal { position: absolute; left: calc(var(--u) * 6px); top: calc(var(--u) * 49px); max-width: calc(var(--u) * 150px); font-size: calc(var(--u) * 6.5px); color: #ffe9a0; text-shadow: 0 0 calc(var(--u) * 2px) #000, 0 0 calc(var(--u) * 1px) #000; line-height: 1.25; }
+#ui .goal:empty { display: none; }
+#ui .goal { white-space: pre-line; }
+#ui .err { position: absolute; left: 50%; top: calc(var(--u) * 4px); transform: translateX(-50%); max-width: 92%; background: #400c14ee; border: calc(var(--u) * 1px) solid #e05060; border-radius: calc(var(--u) * 3px); padding: calc(var(--u) * 3px) calc(var(--u) * 6px); font-size: calc(var(--u) * 6px); color: #ffd0d0; z-index: 20; }
+#ui .buffs { position: absolute; left: calc(var(--u) * 5px); top: calc(var(--u) * 62px); display: flex; flex-wrap: wrap; gap: calc(var(--u) * 2px); width: calc(var(--u) * 96px); }
 #ui .buffs div { position: relative; width: calc(var(--u) * 15px); height: calc(var(--u) * 15px); background: #0008; border: calc(var(--u) * .6px) solid #ffffff30; border-radius: calc(var(--u) * 3px); display: flex; align-items: center; justify-content: center; }
 #ui .buffs img { height: calc(var(--u) * 12px); }
 #ui .buffs span { position: absolute; right: calc(var(--u) * -1.5px); bottom: calc(var(--u) * -2px); font-size: calc(var(--u) * 6px); font-weight: bold; color: #ffd98a; text-shadow: 0 0 calc(var(--u) * 1px) #000, 0 0 calc(var(--u) * 2px) #000; }
@@ -99,6 +103,7 @@ class Overlay {
   private busy = false;
   private buffsEl!: HTMLDivElement;
   private lvlEl!: HTMLDivElement;
+  private goalEl!: HTMLDivElement;
   private keysEl!: HTMLDivElement;
   /** Fuer Tipp-Geraeusche (wird von der HUD gesetzt). */
   onType?: () => void;
@@ -107,7 +112,7 @@ class Overlay {
     this.game = game;
     const style = document.createElement('style'); style.textContent = CSS; document.head.appendChild(style);
     this.root = document.createElement('div'); this.root.id = 'ui'; document.body.appendChild(this.root);
-    this.lvlEl = this.add('lvl'); this.buffsEl = this.add('buffs'); this.keysEl = this.add('keys');
+    this.lvlEl = this.add('lvl'); this.goalEl = this.add('goal'); this.buffsEl = this.add('buffs'); this.keysEl = this.add('keys');
     this.setHud(false);
     this.layout();
     game.scale.on('resize', () => this.layout());
@@ -128,7 +133,7 @@ class Overlay {
   }
 
   /** HUD-Teile (Stufe, Buffs, Tastenhilfe) im Titelbild aus-, im Spiel einblenden. */
-  setHud(on: boolean) { for (const el of [this.lvlEl, this.buffsEl, this.keysEl]) el.style.display = on ? '' : 'none'; }
+  setHud(on: boolean) { for (const el of [this.lvlEl, this.goalEl, this.buffsEl, this.keysEl]) el.style.display = on ? '' : 'none'; }
 
   // ---------- Dialog ----------
   dialog(text: string, onClose?: () => void, face?: string) {
@@ -278,6 +283,20 @@ class Overlay {
   }
 
   // ---------- Dauerhafte Anzeigen ----------
+  setGoal(text: string) { const t = text ? `Ziel: ${text}` : ''; if (this.goalEl.textContent !== t) this.goalEl.textContent = t; }
+  /** Fehlermeldung oben einblenden, damit Tester sie fotografieren koennen. */
+  error(text: string) {
+    if (!this.root) return;
+    const el = this.add('err', esc(text));
+    setTimeout(() => el.remove(), 8000);
+  }
+  /** Grosse Abschlusstafel mit Knopf. */
+  ending(title: string, text: string, onClose: () => void) {
+    const veil = this.add('veil', `<h2>${esc(title)}</h2><div class="sub" style="max-width:80%;text-align:center;white-space:pre-line">${esc(text)}</div><button class="ok">Weiter</button>`);
+    const close = () => { veil.remove(); this.picker = undefined; onClose(); };
+    (veil.querySelector('.ok') as HTMLButtonElement).onclick = close;
+    this.picker = { advance: close };
+  }
   setLevel(level: number, extra = '') { const t = `Stufe ${level}${extra}`; if (this.lvlEl.textContent !== t) this.lvlEl.textContent = t; }
   setBuffs(list: Buff[]) {
     this.buffsEl.innerHTML = list.map((b) => `<div title="${esc(b.name)}"><img class="icon" src="${iconUrl(b.id)}" alt=""><span>${b.level}</span></div>`).join('');
