@@ -166,6 +166,28 @@ const CHARS = {
       '....oooo.oooo...',
     ],
   },
+  ole: {
+    pal: { y: 'e8c030', Y: 'b89020', h: 'a8a8b0', b: 'c8c8d0', B: '9898a4', t: 'e8c030', T: 'b89020', p: '3a4a6a', g: '6a4a30', G: 'a08050' },
+    rows: [
+      '................',
+      '.....oooooo.....',
+      '....oyyyyyyo....',
+      '...oyyyyyyyyo...',
+      '.ooyyYyyyyYyyoo.',
+      '.oyyyyyyyyyyyyo.',
+      '...ohsesseSho...',
+      '...obssssssbo...',
+      '...obbbsbbbbo...',
+      '..ottbbBbbbtto..',
+      '.ottTobbbbotTto.',
+      '.ottTtoootttTto.',
+      '.ottottttttotto.',
+      '.ostottttttotso.',
+      '...ogggGgggggo..',
+      '...ottttttttto..',
+      ...LEGS,
+    ],
+  },
   morla: {
     pal: { m: '4a3462', M: '34244a', a: '2a2a34', A: '1e1e26', t: '5a4a3a', T: '463828', d: '4a3462', D: '34244a', g: '7aa050', G: 'b0e070', s: 'c8d4b0', S: 'a8b890' },
     rows: [

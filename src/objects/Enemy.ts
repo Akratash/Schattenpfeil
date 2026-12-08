@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { DIR_COL, dirFromVec } from '../config/game';
-import type { EnemyDef } from '../config/enemies';
+import { ngDef, type EnemyDef } from '../config/enemies';
 
 type Mode = 'idle' | 'wander' | 'chase' | 'windup' | 'charge' | 'recover';
 
@@ -26,6 +26,7 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
 
   constructor(scene: Phaser.Scene, x: number, y: number, public kind: string, public def: EnemyDef) {
     super(scene, x, y, def.sprite, 0);
+    this.def = def = ngDef(kind, def);
     this.hp = def.hp;
     this.home = new Phaser.Math.Vector2(x, y);
     this.shadow = scene.add.ellipse(x, y, 11, 4, 0x000000, 0.28);

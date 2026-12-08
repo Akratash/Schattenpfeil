@@ -15,19 +15,25 @@ import { crispText } from '../systems/text';
 import type { HudScene } from './HudScene';
 
 /** Einstellungen je Karte: Musik, Titel, Stimmung. */
-type Mood = 'forest' | 'cave' | 'village' | 'swamp' | 'temple';
+type Mood = 'forest' | 'cave' | 'village' | 'swamp' | 'temple' | 'beach';
 const MAPS: Record<string, { music: string; title: string; sub: string; mood: Mood }> = {
   mondhain: { music: 'music-mondhain', title: 'Mondhain', sub: 'Dein Heimatdorf', mood: 'village' },
   goldhain: { music: 'music-goldhain', title: 'Goldhainwald', sub: 'Land 1 von 8', mood: 'forest' },
   hoehle: { music: 'music-cave', title: 'Grimmzahns Höhle', sub: 'Boss von Land 1', mood: 'cave' },
   nebel: { music: 'music-nebel', title: 'Nebelsümpfe', sub: 'Land 2 von 8', mood: 'swamp' },
   tempel: { music: 'music-tempel', title: 'Moortempel', sub: 'Boss von Land 2', mood: 'temple' },
+  kueste: { music: 'music-kueste', title: 'Sonnenküste', sub: 'Land 3 von 8', mood: 'beach' },
+  grotte: { music: 'music-grotte', title: 'Korallengrotte', sub: 'Boss von Land 3', mood: 'cave' },
 };
+
+/** Letztes spielbares Land dieser Testversion: danach gibt es New Game+. */
+const FINAL_LAND = 3;
 
 /** Bosse: Name, Untertitel, Mondsplitter-Nummer. */
 const BOSSES: Record<string, { name: string; sub: string; shard: number }> = {
   grimmzahn: { name: 'Grimmzahn', sub: 'Wächter des Waldes', shard: 1 },
   quakmor: { name: 'Quakmor', sub: 'König der Nebelsümpfe', shard: 2 },
+  tintakor: { name: 'Tintakor', sub: 'Schrecken der Korallengrotte', shard: 3 },
 };
 
 /** Farben der Pfeile je nach Verbesserung. */
@@ -74,6 +80,7 @@ export class WorldScene extends Phaser.Scene {
   private pushT = 0;
   private crystals!: Phaser.Physics.Arcade.StaticGroup;
   private vines!: Phaser.Physics.Arcade.StaticGroup;
+  private cracks!: Phaser.Physics.Arcade.StaticGroup;
   private darkZones: { zone: Phaser.Geom.Rectangle; group: string }[] = [];
   private darkness?: Phaser.GameObjects.Image;
   private questItems: Phaser.GameObjects.Image[] = [];
@@ -109,6 +116,7 @@ export class WorldScene extends Phaser.Scene {
     this.braziers = this.physics.add.staticGroup();
     this.crystals = this.physics.add.staticGroup();
     this.vines = this.physics.add.staticGroup();
+    this.cracks = this.physics.add.staticGroup();
 
     const objects = map.getObjectLayer('Objekte')?.objects ?? [];
     const prop = (o: Phaser.Types.Tilemaps.TiledObject, n: string) => (o.properties as { name: string; value: unknown }[] | undefined)?.find((p) => p.name === n)?.value;
@@ -122,6 +130,7 @@ export class WorldScene extends Phaser.Scene {
       }
       else if (o.type === 'crystal') this.addCrystal(o.name, o.x!, o.y!, String(prop(o, 'group')), Number(prop(o, 'time') ?? 5));
       else if (o.type === 'vine') this.addVine(o.x!, o.y!);
+      else if (o.type === 'crack') this.addCrack(o.name, o.x!, o.y!);
       else if (o.type === 'dark') this.darkZones.push({ zone: new Phaser.Geom.Rectangle(o.x!, o.y!, Number(prop(o, 'w')), Number(prop(o, 'h'))), group: String(prop(o, 'group')) });
       else if (o.type === 'boss') this.addBoss(o.name || 'grimmzahn', o.x!, o.y!);
       else if (o.type === 'sign') { this.addDeco('signpost', o.x! - 8, o.y! - 24); this.signs.push({ x: o.x!, y: o.y!, text: String(prop(o, 'text')), shown: false }); }
@@ -154,8 +163,9 @@ export class WorldScene extends Phaser.Scene {
     this.physics.add.collider(this.enemies, [this.collision, this.solids, this.cuttables]);
     this.physics.add.collider(this.enemies, this.enemies);
     this.physics.add.collider(this.arrows, [this.solids], (a, b) => this.stickArrow(((a as Arrow).hitSet ? a : b) as Arrow));
-    this.physics.add.collider(this.player, [this.braziers, this.crystals, this.vines]);
-    this.physics.add.collider(this.enemies, [this.crystals, this.vines]);
+    this.physics.add.collider(this.player, [this.braziers, this.crystals, this.vines, this.cracks]);
+    this.physics.add.collider(this.enemies, [this.crystals, this.vines, this.cracks]);
+    this.physics.add.collider(this.arrows, this.cracks, (a, b) => { const ar = ((a as Arrow).hitSet ? a : b) as Arrow, z = (ar === a ? b : a) as Phaser.Physics.Arcade.Image; this.hitCrack(z, ar); this.stickArrow(ar); });
     this.physics.add.collider(this.arrows, this.crystals, (a, b) => { const ar = ((a as Arrow).hitSet ? a : b) as Arrow, z = (ar === a ? b : a) as Phaser.Physics.Arcade.Image; this.hitCrystal(z); this.stickArrow(ar); });
     this.physics.add.collider(this.arrows, this.vines, (a, b) => { const ar = ((a as Arrow).hitSet ? a : b) as Arrow, z = (ar === a ? b : a) as Phaser.Physics.Arcade.Image; this.hitVine(z); this.stickArrow(ar); });
     this.physics.add.collider(this.enemies, this.braziers);
@@ -312,6 +322,17 @@ export class WorldScene extends Phaser.Scene {
       }).setDepth(50000);
       return;
     }
+    if (mood === 'beach') {
+      // Warmes Sonnenlicht, glitzernde Funken ueber dem Wasser, Wellenrauschen
+      this.add.rectangle(0, 0, this.scale.width, this.scale.height, 0xffd890, 0.08).setOrigin(0, 0).setScrollFactor(0).setDepth(49000);
+      this.add.particles(0, 0, 'glow', {
+        x: { min: 0, max: w }, y: { min: h * 0.55, max: h }, lifespan: 900, scale: { start: 0.25, end: 0 }, tint: 0xffffff,
+        alpha: { start: 0.9, end: 0 }, blendMode: 'ADD', frequency: 60, quantity: 1,
+      }).setDepth(50000);
+      const wave = () => { if (this.scene.isActive()) { Audio.sfx(this, 'sfx-wave', 0.18); this.time.delayedCall(Phaser.Math.Between(5000, 9000), wave); } };
+      this.time.delayedCall(1500, wave);
+      return;
+    }
     if (mood === 'temple') {
       this.add.rectangle(0, 0, this.scale.width, this.scale.height, 0x0a2418, 0.4).setOrigin(0, 0).setScrollFactor(0).setDepth(49000);
       this.add.particles(0, 0, 'glow', {
@@ -356,7 +377,7 @@ export class WorldScene extends Phaser.Scene {
     // Je staerker, desto groesser und farbiger der Pfeil
     const power = S.dmg * S.dmgMul;
     a.setScale(Math.min(1.7, 1 + (power - 2) * 0.09) * (a.crit ? 1.15 : 1));
-    a.trail = a.crit ? ARROW_TINT.crit : S.fire ? ARROW_TINT.fire : S.frost ? ARROW_TINT.frost : S.poison ? ARROW_TINT.poison : power >= 4 ? 0xffffff : 0;
+    a.trail = a.crit ? ARROW_TINT.crit : S.bomb ? 0xff7050 : S.fire ? ARROW_TINT.fire : S.frost ? ARROW_TINT.frost : S.poison ? ARROW_TINT.poison : power >= 4 ? 0xffffff : 0;
     if (a.trail) a.setTint(a.trail === 0xffffff ? 0xfff4e0 : a.trail);
     a.setRotation(ang).setDepth(y + 20);
     const sp = PLAYER.arrowSpeed * (0.8 + S.range * 0.2);
@@ -397,6 +418,7 @@ export class WorldScene extends Phaser.Scene {
     this.damageEnemy(e, dmg, fx, fy, crit);
     if (crit) this.sparkle(e.x, e.y - 10, ARROW_TINT.crit);
     if (S.boom > 0 && Math.random() < S.boom) this.explode(a.x, a.y, Math.max(1, Math.round(S.dmg * S.dmgMul)));
+    else if (S.bomb) this.explode(a.x, a.y, Math.max(1, Math.round(dmg * 0.5)), e);
     if (a.bounce > 0) {
       // Abpraller: zum naechsten Gegner, den der Pfeil noch nicht getroffen hat
       let best: Enemy | null = null, bd = 90 * 90;
@@ -418,11 +440,12 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /** Sprengspitze: Flaechenschaden um den Treffer. */
-  private explode(x: number, y: number, dmg: number) {
+  private explode(x: number, y: number, dmg: number, skip?: Enemy) {
     Audio.sfx(this, 'sfx-boom', 0.4);
     const ring = this.add.circle(x, y, 6, 0xffb040, 0.6).setDepth(55000).setBlendMode(Phaser.BlendModes.ADD);
     this.tweens.add({ targets: ring, radius: 30, alpha: 0, duration: 260, onComplete: () => ring.destroy() });
-    for (const e of [...this.enemies]) if (!e.dead && Phaser.Math.Distance.Between(x, y, e.x, e.y - 7) < 32) this.damageEnemy(e, dmg, x, y, false, '#ffb040');
+    for (const e of [...this.enemies]) if (!e.dead && e !== skip && Phaser.Math.Distance.Between(x, y, e.x, e.y - 7) < 32) this.damageEnemy(e, dmg, x, y, false, '#ffb040');
+    for (const c of [...this.cracks.getChildren()] as Phaser.Physics.Arcade.Image[]) if (c.active && State.stats.bomb && Phaser.Math.Distance.Between(x, y, c.x, c.y) < 30) this.breakCrack(c);
   }
 
   private damageEnemy(e: Enemy, dmg: number, fx: number, fy: number, crit = false, color?: string) {
@@ -458,7 +481,7 @@ export class WorldScene extends Phaser.Scene {
   private enemyShot(e: Enemy, tx: number, ty: number) {
     const ang = Phaser.Math.Angle.Between(e.x, e.y - 8, tx, ty);
     const s = this.shots.create(e.x, e.y - 8, 'arrow') as Phaser.Physics.Arcade.Image;
-    s.setRotation(ang).setTint(e.kind === 'kappa' ? 0x60c0ff : 0xd08040).setDepth(e.y + 20);
+    s.setRotation(ang).setTint(e.kind === 'kappa' ? 0x60c0ff : e.kind === 'oktopus' ? 0x402850 : 0xd08040).setDepth(e.y + 20);
     (s.body as Phaser.Physics.Arcade.Body).setSize(5, 5).setVelocity(Math.cos(ang) * 120, Math.sin(ang) * 120);
     this.time.delayedCall(1600, () => s.active && s.destroy());
   }
@@ -547,10 +570,18 @@ export class WorldScene extends Phaser.Scene {
         this.time.delayedCall(300, () => UI.ending('Land 1 geschafft!', 'Der erste Mondsplitter ist zurück in Mondhain.\n\nWeiter geht es in Land 2: Die Nebelsümpfe liegen südlich vom Dorf. Bertram hat dir den Weg freigegeben.', () => { Audio.music(this, 'music-mondhain'); this.hud.toast('Ziel: Die Nebelsümpfe im Süden'); }));
       }
       if (t.then === 'land2') {
-        State.flag('land2-done');
+        State.flag('land2-done'); State.flag('quest-kueste');
         Audio.music(this, 'music-victory');
-        this.time.delayedCall(300, () => UI.ending('Land 2 geschafft!', 'Zwei Mondsplitter leuchten wieder in Mondhain.\nDanke fürs Testen! Land 3, die Sonnenküste, kommt bald.\n\nIm Sumpf warten noch Truhen, Aufgaben und stärkere Gegner zum Aufleveln.', () => Audio.music(this, 'music-mondhain')));
+        this.time.delayedCall(300, () => UI.ending('Land 2 geschafft!', 'Zwei Mondsplitter leuchten wieder in Mondhain.\n\nWeiter geht es in Land 3: Die Sonnenküste liegt westlich vom Dorf. Dort soll der dritte Splitter in einer Korallengrotte liegen.', () => { Audio.music(this, 'music-mondhain'); this.hud.toast('Ziel: Die Sonnenküste im Westen'); }));
       }
+      if (t.then === 'land3') {
+        State.flag('land3-done');
+        Audio.music(this, 'music-victory');
+        this.time.delayedCall(300, () => this.finalEnding());
+      }
+      if (t.then === 'ngplus') this.time.delayedCall(200, () => this.offerNewGamePlus());
+      if (t.then === 'quest-perlen') { State.flag('quest-perlen'); this.hud.toast('Neue Aufgabe: 3 Perlen für Fischer Ole'); }
+      if (t.then === 'perlen-reward') { State.flag('perlen-done'); this.reward(80, 'Oles Dank'); }
       if (t.then === 'quest-katze') { State.flag('quest-katze'); this.hud.toast('Neue Aufgabe: Lios Katze Mimi finden'); }
       if (t.then === 'katze-reward') { State.flag('katze-done'); this.reward(30, 'Lios Dank'); }
       if (t.then === 'quest-schleim') { State.flag('quest-schleim'); State.counts.schleim = 0; this.hud.toast('Neue Aufgabe: 8 Moorschleime besiegen'); }
@@ -560,7 +591,7 @@ export class WorldScene extends Phaser.Scene {
         State.flag('blueten-done'); State.gold += 50;
         Audio.sfx(this, 'sfx-powerup', 0.6);
         this.hud.toast('+50 Gold und ein Talent von Morla');
-        this.time.delayedCall(400, () => this.hud.choose('Morlas Zauber: ein Extra-Talent', rollTalents(State.talents), (id) => { State.flag('morla-talent'); State.addTalent(id); Audio.sfx(this, 'sfx-pick', 0.5); this.persist(); }, true));
+        this.time.delayedCall(400, () => this.hud.choose('Morlas Zauber: ein Extra-Talent', rollTalents(State.talents), (id) => { State.counts.bonusTalent = (State.counts.bonusTalent ?? 0) + 1; State.addTalent(id); Audio.sfx(this, 'sfx-pick', 0.5); this.persist(); }, true));
       }
       if (t.then === 'sumpf') { State.flag('quest-sumpf'); this.hud.toast('Ziel: Die Nebelsümpfe im Süden'); }
       if (t.then === 'intro') { State.flag('intro'); this.hud.toast('Ziel: Grimmzahns Höhle im Osten'); }
@@ -568,6 +599,28 @@ export class WorldScene extends Phaser.Scene {
       if (t.then === 'ring-reward') { State.flag('ring-done'); this.reward(40, 'Hildes Dank'); }
       this.persist();
     });
+  }
+
+  /** Ende der Testversion: Dank und New Game+. */
+  private finalEnding() {
+    const ng = State.ngp < 10;
+    UI.ending(`Land ${FINAL_LAND} geschafft!`, `Drei Mondsplitter leuchten wieder in Mondhain.\nDanke fürs Testen! Land 4 kommt bald.${ng ? `\n\nNew Game+ ${State.ngp + 1}: Alles beginnt von vorn, aber Stufe, Talente, Verbesserungen und Gold bleiben. Gegner werden 2 %, Bosse 3 % stärker.` : '\n\nDu hast New Game+ 10 gemeistert. Respekt!'}`,
+      () => Audio.music(this, 'music-mondhain'), ng ? { label: `New Game+ ${State.ngp + 1} starten`, onClick: () => this.startNewGamePlus() } : undefined);
+  }
+
+  private offerNewGamePlus() {
+    if (State.ngp >= 10) { this.hud.toast('New Game+ 10 geschafft. Mehr geht nicht!'); return; }
+    UI.ending(`New Game+ ${State.ngp + 1}?`, 'Die Welt, alle Truhen, Bosse und Aufgaben beginnen von vorn.\nStufe, Talente, Verbesserungen und Gold nimmst du mit.\nGegner werden 2 %, Bosse 3 % stärker als jetzt.',
+      () => {}, { label: `New Game+ ${State.ngp + 1} starten`, onClick: () => this.startNewGamePlus() });
+  }
+
+  private startNewGamePlus() {
+    this.leaving = true;
+    this.player.frozen = true;
+    Audio.sfx(this, 'sfx-powerup', 0.7);
+    this.cameras.main.flash(300, 255, 255, 255);
+    this.cameras.main.fadeOut(900, 0, 0, 0);
+    this.cameras.main.once('camerafadeoutcomplete', () => { State.startNewGamePlus(); this.scene.restart(); });
   }
 
   /** Belohnung fuer eine Nebenaufgabe: Gold und eine Verbesserung. */
@@ -607,6 +660,13 @@ export class WorldScene extends Phaser.Scene {
       if (!tex.has('deco-flower_white')) tex.add('deco-flower_white', 0, 6 * 16, 11 * 16, 16, 16);
       img = this.add.image(x, y, 'tiles-nature', 'deco-flower_white').setTint(0x9ff0ff).setDepth(y + 4);
       glowCol = 0x80f0ff;
+    } else if (id.startsWith('perle')) {
+      img = this.add.image(x, y, 'glow').setScale(0.55).setTint(0xfff0f8).setDepth(y + 4);
+      glowCol = 0xffc0e0;
+    } else if (id === 'flaschenpost') {
+      img = this.add.image(x, y, 'bottle').setDepth(y + 4).setRotation(0.6);
+      this.tweens.add({ targets: img, rotation: 0.3, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+      glowCol = 0x80e0ff;
     } else {
       img = this.add.image(x, y, 'ring').setScale(0.6).setDepth(y + 4);
       this.tweens.add({ targets: img, y: y - 3, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
@@ -628,6 +688,11 @@ export class WorldScene extends Phaser.Scene {
     this.persist();
     if (id === 'ring') this.hud.dialog(State.has('quest-ring') ? 'Hildes Mondring\nDa ist er! Hilde in Mondhain wird sich freuen.' : 'Ein Ring mit Mondstein\nEr sieht wertvoll aus. Vielleicht vermisst ihn jemand in Mondhain.');
     else if (id === 'katze') this.hud.dialog('Mimi\nDie Katze schnurrt und klettert in deine Tasche. Ab nach Hause zu Lio!');
+    else if (id.startsWith('perle')) {
+      const n = ['perle1', 'perle2', 'perle3'].filter((b) => State.has(b)).length;
+      this.hud.dialog(`Perle (${n} / 3)\n${n >= 3 ? 'Alle drei! Fischer Ole wartet an seinem Steg.' : 'Eine schimmernde Perle. Fischer Ole sucht davon drei.'}`);
+    }
+    else if (id === 'flaschenpost') this.hud.dialog('Flaschenpost\nEine alte Karte: „Mein Schatz liegt hinter der rissigen Wand im Nordwesten der Küste. Nur Feuer und Donner öffnen sie.“ Gezeichnet: Käpt\'n Rotbart');
     else if (id.startsWith('bluete')) {
       const n = ['bluete1', 'bluete2', 'bluete3'].filter((b) => State.has(b)).length;
       this.hud.dialog(`Irrlichtblüte (${n} / 3)\n${n >= 3 ? 'Alle drei! Morla wartet in ihrer Hütte im Sumpf.' : 'Sie leuchtet kalt und blau. Morla sucht davon drei.'}`);
@@ -670,6 +735,15 @@ export class WorldScene extends Phaser.Scene {
     (c.sprite.getData('glow') as Phaser.GameObjects.Ellipse | undefined)?.destroy();
     State.chests.push(c.id);
     Audio.sfx(this, 'sfx-chest', 0.5);
+    if (c.item === 'bombenpfeile') {
+      State.flag('bombenpfeile'); State.recalc();
+      this.persist();
+      const k = this.add.image(c.sprite.x, c.sprite.y - 16, 'arrow').setScale(2).setRotation(-Math.PI / 2).setTint(0xff7050).setDepth(60000);
+      this.tweens.add({ targets: k, y: k.y - 12, duration: 600, ease: 'Sine.Out', onComplete: () => this.tweens.add({ targets: k, alpha: 0, delay: 800, duration: 300, onComplete: () => k.destroy() }) });
+      Audio.sfx(this, 'sfx-powerup', 0.7);
+      this.time.delayedCall(500, () => this.hud.dialog('Bombenpfeile!\nJeder Treffer explodiert und erwischt Gegner in der Nähe. Rissige Wände fliegen damit in die Luft!'));
+      return;
+    }
     if (c.item === 'feuerpfeile') {
       State.flag('feuerpfeile'); State.recalc();
       this.persist();
@@ -694,7 +768,7 @@ export class WorldScene extends Phaser.Scene {
       this.tweens.add({ targets: k, y: k.y - 10, duration: 500, ease: 'Sine.Out', onComplete: () => this.tweens.add({ targets: k, alpha: 0, delay: 600, duration: 300, onComplete: () => k.destroy() }) });
       Audio.sfx(this, 'sfx-unlock', 0.6);
       this.persist();
-      this.time.delayedCall(450, () => this.hud.dialog(c.key === 'quakmor' ? 'Großer Schlüssel\nEr öffnet das Tor zu Quakmors Thronsaal.' : 'Großer Schlüssel\nEr öffnet die Tür zu Grimmzahns Halle.'));
+      this.time.delayedCall(450, () => this.hud.dialog(c.key === 'tintakor' ? 'Großer Schlüssel\nEr ist mit Muscheln verkrustet und öffnet Tintakors Höhle.' : c.key === 'quakmor' ? 'Großer Schlüssel\nEr öffnet das Tor zu Quakmors Thronsaal.' : 'Großer Schlüssel\nEr öffnet die Tür zu Grimmzahns Halle.'));
       return;
     }
     const choices = rollChoices(State.ups);
@@ -719,7 +793,7 @@ export class WorldScene extends Phaser.Scene {
 
   /** Alle 2 Stufen ein Talent; fehlende werden nacheinander angeboten. */
   private offerTalents() {
-    const owed = State.talentSlots + (State.has('morla-talent') ? 1 : 0) - State.talents.length;
+    const owed = State.talentSlots + (State.counts.bonusTalent ?? 0) - State.talents.length;
     if (owed <= 0 || this.dying || this.leaving) return;
     if (this.hud.blocking) { this.whenFree(500, () => this.offerTalents()); return; }
     const choices = rollTalents(State.talents);
@@ -924,6 +998,36 @@ export class WorldScene extends Phaser.Scene {
     this.tweens.add({ targets: imgs, alpha: 0, tint: 0x301010, duration: 500, onComplete: () => { imgs.forEach((i) => i.destroy()); f.destroy(); } });
   }
 
+  // Rissige Waende: nur Bombenpfeile sprengen sie
+  private addCrack(id: string, x: number, y: number) {
+    if (id && State.has(`crack-${id}`)) return;
+    const img = this.add.image(x, y, 'dungeon', 17).setTint(0xd8c0a8).setDepth(y + 8);
+    const g = this.add.graphics().setDepth(y + 9);
+    g.lineStyle(1, 0x2a1a10, 0.9).beginPath().moveTo(x - 5, y - 7).lineTo(x - 1, y - 2).lineTo(x - 4, y + 2).lineTo(x + 1, y + 7).strokePath();
+    g.beginPath().moveTo(x - 1, y - 2).lineTo(x + 5, y - 4).strokePath();
+    const z = this.cracks.create(x, y, undefined) as Phaser.Physics.Arcade.Image;
+    z.setVisible(false).setDisplaySize(16, 16).refreshBody();
+    z.setData({ id, parts: [img, g] });
+  }
+
+  private hitCrack(z: Phaser.Physics.Arcade.Image, a: Arrow) {
+    if (!z.active) return;
+    if (!State.stats.bomb) {
+      if (!this.toldVine) { this.toldVine = true; this.hud.toast('Eine rissige Wand. Ein Pfeil prallt ab, hier bräuchte es eine Explosion.'); }
+      return;
+    }
+    this.explode(a.x, a.y, Math.max(1, Math.round(State.stats.dmg * State.stats.dmgMul * 0.5)));
+  }
+
+  private breakCrack(z: Phaser.Physics.Arcade.Image) {
+    const id = z.getData('id') as string;
+    if (id) { State.flag(`crack-${id}`); this.persist(); }
+    for (const p of z.getData('parts') as Phaser.GameObjects.GameObject[]) p.destroy();
+    this.add.sprite(z.x, z.y, 'smoke').setDepth(z.y + 20).play('smoke').once('animationcomplete', (_a: unknown, _f: unknown, s: Phaser.GameObjects.Sprite) => s.destroy());
+    this.cameras.main.shake(120, 0.005);
+    z.destroy();
+  }
+
   // Dunkle Raeume: nur ein Lichtkreis um Nyra, bis die Feuerschalen der Gruppe brennen
   private darknessTexture() {
     const key = 'darkness';
@@ -1047,7 +1151,7 @@ export class WorldScene extends Phaser.Scene {
         Audio.sfx(this, 'sfx-unlock', 0.7);
         this.hud.toast('Die Tür ist offen!');
         this.openParts(l.parts); l.parts = [];
-      } else if (!l.told) { l.told = true; this.hud.dialog(`Verschlossen\nEin großes Schloss. Irgendwo ${State.map === 'tempel' ? 'im Tempel' : 'in der Höhle'} muss der Schlüssel sein.`); }
+      } else if (!l.told) { l.told = true; this.hud.dialog(`Verschlossen\nEin großes Schloss. Irgendwo ${State.map === 'tempel' ? 'im Tempel' : State.map === 'grotte' ? 'in der Grotte' : 'in der Höhle'} muss der Schlüssel sein.`); }
     }
   }
 
@@ -1056,7 +1160,7 @@ export class WorldScene extends Phaser.Scene {
     if (State.bosses.includes(id)) { this.addChest(`truhe-${id}`, x, y, undefined, true); return; }
     const info = BOSSES[id] ?? BOSSES.grimmzahn;
     const b = new Boss(this, x, y, id);
-    b.play(id === 'quakmor' ? 'frog-idle' : 'boss-idle');
+    b.play(id === 'quakmor' ? 'frog-idle' : id === 'tintakor' ? 'squid-idle' : 'boss-idle');
     b.onSummon = (kind, sx, sy) => {
       if (this.enemies.filter((e) => !e.dead && e.kind === kind).length >= 4) return;
       for (const dx of [-30, 30]) { this.addEnemy(kind, sx + dx, sy + 10); this.add.sprite(sx + dx, sy + 4, 'smoke').setDepth(sy + 20).play('smoke').once('animationcomplete', (_a: unknown, _f: unknown, s: Phaser.GameObjects.Sprite) => s.destroy()); }
@@ -1065,7 +1169,7 @@ export class WorldScene extends Phaser.Scene {
     (b.body as Phaser.Physics.Arcade.Body).setCollideWorldBounds(true);
     b.onPoison = (en, dmg) => this.damageEnemy(en, dmg, en.x, en.y - 1, false, '#a0ff70');
     b.onWake = () => {
-      Audio.music(this, id === 'quakmor' ? 'music-boss2' : 'music-fight');
+      Audio.music(this, id === 'grimmzahn' ? 'music-fight' : 'music-boss2');
       this.hud.banner(info.name, info.sub);
       UI.setBoss(info.name, 1);
       this.closeDoor();
@@ -1081,7 +1185,7 @@ export class WorldScene extends Phaser.Scene {
       for (let i = 0; i < n; i++) {
         const ang = (i / n) * Math.PI * 2;
         const s = this.shots.create(sx, sy, 'arrow') as Phaser.Physics.Arcade.Image;
-        s.setRotation(ang).setTint(id === 'quakmor' ? 0x90ff60 : 0x9a8a7a).setDepth(sy + 20);
+        s.setRotation(ang).setTint(id === 'quakmor' ? 0x90ff60 : id === 'tintakor' ? 0x402850 : 0x9a8a7a).setDepth(sy + 20);
         (s.body as Phaser.Physics.Arcade.Body).setSize(5, 5).setVelocity(Math.cos(ang) * 100, Math.sin(ang) * 100);
         this.time.delayedCall(1800, () => s.active && s.destroy());
       }
@@ -1147,7 +1251,8 @@ export class WorldScene extends Phaser.Scene {
       this.addChest(`truhe-${b.id}`, bx, by, undefined, true);
       this.whenFree(2600, () => this.hud.dialog(info.shard === 1
         ? 'Mondsplitter\nDer erste Splitter des Mondsteins! Hol dir noch die Belohnung aus der goldenen Truhe und bring den Splitter dann zu Ältestem Bertram nach Mondhain, ganz im Westen.'
-        : 'Mondsplitter\nDer zweite Splitter! Der Nebel lichtet sich schon. Öffne die goldene Truhe und bring den Splitter zu Bertram nach Mondhain.'));
+        : info.shard === 2 ? 'Mondsplitter\nDer zweite Splitter! Der Nebel lichtet sich schon. Öffne die goldene Truhe und bring den Splitter zu Bertram nach Mondhain.'
+        : 'Mondsplitter\nDer dritte Splitter glänzt wie Perlmutt. Öffne die goldene Truhe und bring ihn zu Bertram nach Mondhain.'));
       for (const o of this.door ?? []) o.destroy();
       this.door = undefined;
       this.persist();

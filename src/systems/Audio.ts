@@ -12,10 +12,10 @@ export const Audio = {
   music(scene: Phaser.Scene, key: string, volume = 0.45) {
     if (this.currentKey === key && this.current?.isPlaying) return;
     const old = this.current;
-    if (old) scene.tweens.add({ targets: old, volume: 0, duration: 600, onComplete: () => old.destroy() });
+    if (old) fade(scene, old, 0, 600, () => { try { old.stop(); old.destroy(); } catch { /* schon weg */ } });
     const m = scene.sound.add(key, { loop: true, volume: 0 });
     m.play();
-    scene.tweens.add({ targets: m, volume: volume * this.vol.music, duration: 800 });
+    fade(scene, m, volume * this.vol.music, 800);
     this.current = m; this.currentKey = key; this.currentBase = volume;
   },
 
@@ -30,6 +30,19 @@ export const Audio = {
     scene.sound.play(key, { volume: volume * this.vol.sfx, detune: detune + Phaser.Math.Between(-60, 60) });
   },
 };
+
+/**
+ * Lautstaerke ueberblenden, ohne den Ton selbst zu tweenen: Ein zerstoerter Ton wirft beim Setzen
+ * der Lautstaerke einen Fehler (das war ein Absturz beim schnellen Kartenwechsel).
+ */
+function fade(scene: Phaser.Scene, snd: Phaser.Sound.BaseSound, to: number, ms: number, then?: () => void) {
+  const s = snd as Phaser.Sound.WebAudioSound;
+  let from = 0;
+  try { from = s.volume; } catch { then?.(); return; }
+  scene.tweens.addCounter({ from: 0, to: 1, duration: ms,
+    onUpdate: (tw) => { if (s.pendingRemove) return; try { s.setVolume(from + (to - from) * (tw.getValue() ?? 1)); } catch { /* schon weg */ } },
+    onComplete: () => then?.() });
+}
 
 const VOL_KEY = 'schattenpfeil-volume';
 function loadVol(): { music: number; sfx: number } {

@@ -11,6 +11,7 @@ dirt.disc(23, 15, 6, 4, DIRT);
 dirt.path([[23, 15], [W + 2, 16]], 3, DIRT);
 dirt.path([[23, 12], [23, 7]], 2.6, DIRT);
 dirt.path([[23, 18], [23, H + 2]], 2.6, DIRT);
+dirt.path([[18, 15], [-2, 16]], 2.6, DIRT);
 dirt.path([[18, 15], [10, 9]], 2.4, DIRT);
 dirt.path([[18, 16], [10, 23]], 2.4, DIRT);
 dirt.path([[28, 14], [35, 9]], 2.4, DIRT);
@@ -19,7 +20,7 @@ dirt.clean(DIRT);
 
 const FLOOR = 1, WATERGID = 1 + 22 * 26;
 const fgid = (tx, ty) => FLOOR + ty * 22 + tx;
-const isExit = (x, y) => (x > W - 8 && y >= 14 && y <= 18) || (x >= 21 && x <= 25 && y > H - 8);
+const isExit = (x, y) => (x > W - 8 && y >= 14 && y <= 18) || (x < 8 && y >= 14 && y <= 18) || (x >= 21 && x <= 25 && y > H - 8);
 const wall = (x, y) => {
   const edge = Math.min(x, y, W - 1 - x, H - 1 - y);
   return edge < 3 && !isExit(x, y);
@@ -58,7 +59,7 @@ for (let y = -1; y < H; y += 2) for (let x = -1; x < W; x += 2) {
   deco(TREES[Math.floor(hash(x, y, 41) * TREES.length)], x, y, 2, 2);
 }
 // Zäune aus Büschen, Blumenbeete, Bäume im Dorf
-[[5, 13], [6, 13], [5, 17], [6, 17], [40, 11], [40, 12], [12, 27], [13, 27], [19, 27], [27, 27]].forEach(([x, y]) => deco('bush', x, y));
+[[5, 19], [6, 19], [40, 11], [40, 12], [12, 27], [13, 27], [19, 27], [27, 27]].forEach(([x, y]) => deco('bush', x, y));
 [[11, 6], [12, 6], [11, 7], [6, 9], [37, 6], [38, 6], [17, 21], [18, 21], [26, 21], [27, 20], [20, 9], [26, 9]].forEach(([x, y]) => deco(['flower_sun', 'flower_red', 'flower_white'][(x + y) % 3], x, y));
 deco('oak', 29, 3, 2, 2); deco('oak', 15, 3, 2, 2); deco('oak', 4, 24, 2, 2); deco('oak', 40, 25, 2, 2); deco('tree_light', 16, 26, 2, 2);
 deco('log', 31, 12); deco('stump', 12, 13); deco('rock', 38, 18);
@@ -67,6 +68,10 @@ const px = (t) => t * 16 + 8;
 objects.push({ type: 'spawn', name: 'start', x: px(23), y: px(8) });
 objects.push({ type: 'spawn', name: 'ost', x: px(W - 4), y: px(16) });
 objects.push({ type: 'spawn', name: 'schrein', x: px(26), y: px(15) });
+objects.push({ type: 'spawn', name: 'west', x: px(3), y: px(16) });
+objects.push({ type: 'exit', name: 'zur-kueste', x: px(0), y: px(16), props: { to: 'kueste', spawn: 'ost', w: 16, h: 80, need: 'land2-done',
+  needtext: 'Salzige Luft\nIm Westen rauscht das Meer. Bertram sagt, erst muss der zweite Mondsplitter zurück ins Dorf.' } });
+objects.push({ type: 'sign', x: px(5), y: px(12), props: { text: 'Mondhain\nWesten: Sonnenküste' } });
 objects.push({ type: 'spawn', name: 'sued', x: px(23), y: px(H - 4) });
 objects.push({ type: 'exit', name: 'zum-sumpf', x: px(23), y: px(H - 1), props: { to: 'nebel', spawn: 'nord', w: 80, h: 16, need: 'land1-done',
   needtext: 'Dichter Nebel\nDer Weg nach Süden verschwindet im Nebel. Bertram sagt, erst muss der erste Mondsplitter zurück ins Dorf.' } });

@@ -34,6 +34,11 @@ export const DECOS: Record<string, DecoDef> = {
   flower_red: { tx: 3, ty: 11, w: 1, h: 1 },
   flower_white: { tx: 6, ty: 11, w: 1, h: 1 },
   clover: { tx: 2, ty: 11, w: 1, h: 1 },
+  // Kueste
+  schilf: { tx: 11, ty: 8, w: 1, h: 3, body: [4, 38, 8, 8] },
+  koralle: { tx: 4, ty: 14, w: 1, h: 1, body: [2, 5, 12, 10] },
+  koralle_gross: { tx: 7, ty: 14, w: 2, h: 2, body: [3, 8, 26, 20] },
+  klippe: { tx: 17, ty: 10, w: 3, h: 3, body: [3, 14, 42, 32] },
   // Haeuser und Schrein aus dem Haus-Tileset
   house_orange: { tx: 0, ty: 0, w: 4, h: 3, body: [2, 18, 60, 28], tex: 'house' },
   house_beige: { tx: 4, ty: 0, w: 4, h: 3, body: [2, 18, 60, 28], tex: 'house' },

@@ -11,9 +11,11 @@ type Mode = 'sleep' | 'intro' | 'stalk' | 'windup' | 'dash' | 'stunned' | 'jump'
  * - Prankenhieb: wenn Nyra nah ist.
  */
 /** Aussehen und Eigenheiten je Boss. */
-const LOOK: Record<string, { anim: string; frame: number; body: [number, number, number, number]; shadow: number; jumpChance: number; summon: string }> = {
-  grimmzahn: { anim: 'boss', frame: 60, body: [30, 16, 15, 38], shadow: 34, jumpChance: 0.5, summon: '' },
-  quakmor: { anim: 'frog', frame: 40, body: [26, 12, 7, 26], shadow: 30, jumpChance: 0.65, summon: 'schleim' },
+const LOOK: Record<string, { anim: string; fw: number; fh: number; body: [number, number, number, number]; shadow: number; jumpChance: number; summon: string }> = {
+  grimmzahn: { anim: 'boss', fw: 60, fh: 60, body: [30, 16, 15, 38], shadow: 34, jumpChance: 0.5, summon: '' },
+  quakmor: { anim: 'frog', fw: 40, fh: 40, body: [26, 12, 7, 26], shadow: 30, jumpChance: 0.65, summon: 'schleim' },
+  // Tintakor taucht beim "Sprung" ab und schiesst an Nyras Stelle wieder hoch
+  tintakor: { anim: 'squid', fw: 76, fh: 79, body: [40, 18, 18, 56], shadow: 44, jumpChance: 0.55, summon: 'krabbe' },
 };
 
 export class Boss extends Enemy {
@@ -120,9 +122,10 @@ export class Boss extends Enemy {
         const k = Math.min(1, this.jumpT / 0.8);
         const x = Phaser.Math.Linear(this.jumpFrom.x, this.jumpTo.x, k), y = Phaser.Math.Linear(this.jumpFrom.y, this.jumpTo.y, k);
         body.reset(x, y);
-        this.setDisplayOrigin(this.look.frame / 2, this.look.frame * 0.92 + Math.sin(k * Math.PI) * 40);
+        this.setDisplayOrigin(this.look.fw / 2, this.look.fh * 0.92 + (this.look.anim === 'squid' ? 0 : Math.sin(k * Math.PI) * 40));
+        if (this.look.anim === 'squid') this.setAlpha(k < 0.5 ? 1 - k * 2 : (k - 0.5) * 2);
         if (k >= 1) {
-          this.setOrigin(0.5, 0.92);
+          this.setOrigin(0.5, 0.92).setAlpha(1);
           body.checkCollision.none = false;
           this.marker?.destroy(); this.marker = undefined;
           this.scene.cameras.main.shake(250, 0.012);

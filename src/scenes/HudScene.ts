@@ -80,7 +80,7 @@ export class HudScene extends Phaser.Scene {
 
     // Stufe, Ulti-Bereitschaft, Buffs (HTML)
     const ultTxt = lv.level >= ULTIMATE.level ? (pl.ultCooldown > 0 ? ` · Ulti ${Math.ceil(pl.ultCooldown)} s` : ' · Ulti bereit') : '';
-    UI.setLevel(lv.level, ultTxt);
+    UI.setLevel(lv.level, (State.ngp ? ` · NG+${State.ngp}` : '') + ultTxt);
     UI.setGoal(currentGoal());
     const key = State.ups.join(',') + '|' + State.talents.join(',') + (State.stats.fire ? 'f' : '');
     if (key !== this.buffKey) {

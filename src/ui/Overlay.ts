@@ -46,6 +46,7 @@ const CSS = `
 #ui .ok { margin-top: calc(var(--u) * 12px); font: bold calc(var(--u) * 9px) Arial, Roboto, sans-serif; color: #1a1228; background: #ffd98a; border: 0;
   border-radius: calc(var(--u) * 4px); padding: calc(var(--u) * 5px) calc(var(--u) * 18px); cursor: pointer; }
 #ui .ok:disabled { background: #4a4060; color: #8a80a0; cursor: default; }
+#ui .ok.alt { background: #b89cff; }
 #ui .hint { font-size: calc(var(--u) * 7px); color: #8a80a6; margin-top: calc(var(--u) * 5px); }
 #ui .banner { position: absolute; left: 0; right: 0; top: 26%; text-align: center; transition: opacity .6s; text-shadow: 0 calc(var(--u) * 1px) calc(var(--u) * 2px) #000c; }
 #ui .banner h1 { margin: 0; font-size: calc(var(--u) * 20px); color: #ffe9b0; }
@@ -291,10 +292,12 @@ class Overlay {
     setTimeout(() => el.remove(), 8000);
   }
   /** Grosse Abschlusstafel mit Knopf. */
-  ending(title: string, text: string, onClose: () => void) {
-    const veil = this.add('veil', `<h2>${esc(title)}</h2><div class="sub" style="max-width:80%;text-align:center;white-space:pre-line">${esc(text)}</div><button class="ok">Weiter</button>`);
+  /** Abschlusstafel. Mit alt gibt es einen zweiten Knopf (z. B. New Game+). */
+  ending(title: string, text: string, onClose: () => void, alt?: { label: string; onClick: () => void }) {
+    const veil = this.add('veil', `<h2>${esc(title)}</h2><div class="sub" style="max-width:80%;text-align:center;white-space:pre-line">${esc(text)}</div><div style="display:flex;gap:calc(var(--u)*10px)">${alt ? `<button class="ok alt">${esc(alt.label)}</button>` : ''}<button class="ok main">Weiter</button></div>`);
     const close = () => { veil.remove(); this.picker = undefined; onClose(); };
-    (veil.querySelector('.ok') as HTMLButtonElement).onclick = close;
+    (veil.querySelector('.main') as HTMLButtonElement).onclick = close;
+    if (alt) (veil.querySelector('.alt') as HTMLButtonElement).onclick = () => { veil.remove(); this.picker = undefined; alt.onClick(); };
     this.picker = { advance: close };
   }
   setLevel(level: number, extra = '') { const t = `Stufe ${level}${extra}`; if (this.lvlEl.textContent !== t) this.lvlEl.textContent = t; }

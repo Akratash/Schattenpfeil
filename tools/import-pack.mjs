@@ -123,6 +123,23 @@ const FILES = {
   'sfx/splash.wav': 'Audio/Sounds/Elemental/Bubble.wav',
   'sfx/crystal.wav': 'Audio/Sounds/Bonus/Bonus.wav',
   'sfx/levelup.wav': 'Audio/Sounds/Bonus/PowerUp2.wav',
+  // Land 3: Sonnenküste
+  'actors/krabbe.png': 'Actor/Monster/Mollusc/Mollusc.png',
+  'actors/oktopus.png': 'Actor/Monster/RedOctopus/SpriteSheet.png',
+  'actors/fisch.png': 'Actor/Monster/Fish/SpriteSheet.png',
+  'actors/schaedel.png': 'Actor/Monster/Skull/SpriteSheet.png',
+  'actors/squid-idle.png': 'Actor/Boss/SquidRed/Idle.png',
+  'actors/squid-walk.png': 'Actor/Boss/SquidRed/Walk.png',
+  'actors/squid-shoot.png': 'Actor/Boss/SquidRed/Shoot.png',
+  'actors/squid-attack.png': 'Actor/Boss/SquidRed/Attack.png',
+  'actors/squid-dive.png': 'Actor/Boss/SquidRed/AttackLoop.png',
+  'items/bottle.png': 'Items/Potion/EmptyPot.png',
+  'icons/bombe.png': 'Items/Projectile/Bomb.png',
+  'icons/ngplus.png': 'Items/Other/Moon.png',
+  'music/kueste.ogg': 'Audio/Musics/31 - Sunny.ogg',
+  'music/grotte.ogg': 'Audio/Musics/18 - Aquatic.ogg',
+  'sfx/wave.wav': 'Audio/Sounds/Ambient/WaveFar.wav',
+
 };
 
 for (const [dst, src] of Object.entries(FILES)) {

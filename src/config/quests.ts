@@ -5,7 +5,19 @@ export function currentGoal(): string {
   const boss = State.bosses.includes('grimmzahn');
   const m = State.map;
   let main: string;
-  if (State.has('land2-done')) main = 'Land 2 geschafft! Land 3 folgt bald.';
+  if (State.has('land3-done')) main = State.ngp >= 10 ? 'New Game+ 10 geschafft!' : `Land 3 geschafft! Bertram bietet New Game+ ${State.ngp + 1} an`;
+  else if (State.has('splitter-3')) main = m === 'mondhain' ? 'Bring den dritten Splitter zu Bertram' : 'Bring den dritten Splitter zu Bertram nach Mondhain';
+  else if (State.has('land2-done')) {
+    if (m === 'mondhain') main = 'Geh nach Westen zur Sonnenküste';
+    else if (m === 'kueste') main = 'Finde die Korallengrotte im Westen';
+    else if (m !== 'grotte') main = 'Die Sonnenküste liegt westlich von Mondhain';
+    else if (!State.has('grotte-kristall')) main = 'Triff alle vier Kristalle in 5 Sekunden';
+    else if (!State.has('grotte-stein')) main = 'Block auf die Platte und beide Schalen entzünden';
+    else if (!State.has('bombenpfeile')) main = 'Hol dir den Schatz aus der Kammer';
+    else if (!State.has('grotte-dunkel')) main = 'Triff die drei Kristalle im Dunkeln';
+    else if (!State.has('key-tintakor')) main = 'Hol den Schlüssel aus der Truhe';
+    else main = 'Besiege Tintakor';
+  }
   else if (State.has('splitter-2')) main = m === 'mondhain' ? 'Bring den zweiten Splitter zu Bertram' : 'Bring den zweiten Splitter zu Bertram nach Mondhain';
   else if (State.has('land1-done')) {
     if (m === 'mondhain') main = State.has('quest-sumpf') ? 'Geh nach Süden in die Nebelsümpfe' : 'Sprich mit Ältestem Bertram (Haus im Norden)';
@@ -36,5 +48,10 @@ export function currentGoal(): string {
     const n = ['bluete1', 'bluete2', 'bluete3'].filter((b) => State.has(b)).length;
     side.push(n >= 3 ? 'Bring Morla die Blüten' : `Irrlichtblüten ${n}/3`);
   }
+  if (State.has('quest-perlen') && !State.has('perlen-done')) {
+    const n = ['perle1', 'perle2', 'perle3'].filter((b) => State.has(b)).length;
+    side.push(n >= 3 ? 'Bring Ole die Perlen' : `Oles Perlen ${n}/3`);
+  }
+  if (State.has('flaschenpost') && !State.chests.includes('rotbart')) side.push('Rotbarts Schatz (Nordwesten, Bombenpfeile)');
   return main + side.slice(0, 2).map((x) => '\nNebenaufgabe: ' + x).join('');
 }

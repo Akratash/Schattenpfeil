@@ -16,6 +16,7 @@ export interface SaveData {
   shop?: { heart: number; scroll: number };
   talents?: string[];
   counts?: Record<string, number>;
+  ngp?: number;
 }
 
 export const Save = {

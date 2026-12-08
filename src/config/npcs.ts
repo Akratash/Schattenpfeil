@@ -4,7 +4,7 @@ import { State } from '../systems/State';
  * Dorfbewohner von Mondhain und Leute in den Sümpfen. Jede Seite ist ein Dialogfenster (erste Zeile = Name).
  * Die Texte haengen vom Spielstand ab (Flags in State.flags).
  */
-export type TalkThen = 'intro' | 'quest-ring' | 'ring-reward' | 'land1' | 'land2' | 'sumpf'
+export type TalkThen = 'intro' | 'quest-ring' | 'ring-reward' | 'land1' | 'land2' | 'land3' | 'ngplus' | 'sumpf' | 'quest-perlen' | 'perlen-reward'
   | 'quest-katze' | 'katze-reward' | 'quest-schleim' | 'schleim-reward' | 'quest-blueten' | 'blueten-reward';
 export interface Talk { pages: string[]; then?: TalkThen }
 
@@ -17,7 +17,18 @@ export const NPCS: Record<string, { name: string; talk: () => Talk }> = {
     name: 'Ältester Bertram',
     talk: () => {
       const n = 'Ältester Bertram\n';
-      if (State.has('land2-done')) return { pages: [n + 'Zwei Splitter, Nyra! Ruh dich aus. Sobald der Nebel über der Küste sich hebt, brechen wir zum dritten auf.'] };
+      if (State.has('land3-done')) return { then: 'ngplus', pages: [
+        n + 'Drei Splitter, Nyra. Der Mondstein summt schon wieder leise, hörst du es?',
+        n + 'Bis der Weg zum vierten Splitter frei ist, kannst du die Reise noch einmal antreten. Die Monster sind dann stärker, aber du auch.',
+      ] };
+      if (State.has('splitter-3')) return { then: 'land3', pages: [
+        n + 'Der dritte Splitter! Er glänzt wie Perlmutt. Und Tintakor ist zurück in der Tiefe? Unglaublich.',
+        n + 'Fünf Splitter fehlen noch. Der Mondstein leuchtet jetzt so hell, dass man ihn nachts vom Wald aus sieht.',
+      ] };
+      if (State.has('land2-done')) return { pages: [
+        n + 'Der dritte Splitter fiel an die Sonnenküste, westlich vom Dorf. Fischer erzählen von einem Riesenkraken in der Korallengrotte.',
+        n + 'In der Grotte sollen die alten Wächter Bombenpfeile versteckt haben. Damit sprengst du sogar Felsen.',
+      ] };
       if (State.has('splitter-2')) return { then: 'land2', pages: [
         n + 'Der zweite Mondsplitter! Und Quakmor ist besiegt? Die Sümpfe werden wieder atmen können.',
         n + 'Sieh nur, der Mondstein leuchtet schon heller. Sechs Splitter fehlen noch. Der nächste soll an der Sonnenküste liegen.',
@@ -105,6 +116,21 @@ export const NPCS: Record<string, { name: string; talk: () => Talk }> = {
         ? 'Bauer Jost\nGoldene Truhen gibt es nur nach schweren Rätseln und bei Bossen. Darin stecken gleich zwei Verbesserungen!'
         : 'Bauer Jost\nGold findest du bei Monstern, in Truhen und manchmal im hohen Gras. Ältester Bartmann vor dem Laden nimmt es gern.',
     ] }),
+  },
+  ole: {
+    name: 'Fischer Ole',
+    talk: () => {
+      const n = 'Fischer Ole\n';
+      const perlen = ['perle1', 'perle2', 'perle3'].filter((b) => State.has(b)).length;
+      if (State.has('perlen-done')) return { pages: [n + 'Die Perlen hängen jetzt an der Kette meiner Frau. Sie singt seitdem den ganzen Tag. Danke, Mädchen!'] };
+      if (State.has('quest-perlen') && perlen >= 3) return { then: 'perlen-reward', pages: [n + 'Alle drei Perlen! Du hast schärfere Augen als eine Möwe. Hier, nimm das.'] };
+      if (State.has('quest-perlen')) return { pages: [n + `${perlen} von 3 Perlen. Eine liegt bestimmt am Ende von meinem Steg, eine auf der Sandbank im Osten. Und eine in der kleinen Bucht hinter dem Felsen.`] };
+      return { then: 'quest-perlen', pages: [
+        n + 'Ahoi! Seit Tintakor in der Grotte haust, traut sich kein Fisch mehr an die Küste. Und meine Perlen hat die Flut auch noch geklaut.',
+        n + 'Drei Stück waren es. Findest du sie? Ich zahle gut, so gut ein alter Fischer eben zahlen kann.',
+        n + 'Ach, und wenn du Flaschenpost findest: Käpt\'n Rotbart hat hier früher seinen Schatz versteckt. Sagt man.',
+      ] };
+    },
   },
   morla: {
     name: 'Morla',

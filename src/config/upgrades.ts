@@ -3,7 +3,7 @@ export interface Stats {
   dmg: number; cd: number; arrows: number; pierce: number; bounce: number; crit: number; frost: boolean; poison: number;
   vamp: number; maxHp: number; speed: number; regen: number; volley: number; shield: boolean; luck: number;
   /** Aus Stufen und Talenten */
-  dmgMul: number; critMul: number; bossMul: number; range: number; rollCost: number; volleyCost: number; hpRegen: number; boom: number; fire: boolean;
+  dmgMul: number; critMul: number; bossMul: number; range: number; rollCost: number; volleyCost: number; hpRegen: number; boom: number; fire: boolean; bomb: boolean;
 }
 
 export interface Upgrade { id: string; name: string; desc: string; max: number; apply: (s: Stats) => void }
@@ -27,7 +27,7 @@ export const UPGRADES: Upgrade[] = [
 
 export function baseStats(): Stats {
   return { dmg: 2, cd: 0.42, arrows: 1, pierce: 0, bounce: 0, crit: 0.05, frost: false, poison: 0, vamp: 0, maxHp: 12, speed: 86, regen: 16, volley: 5, shield: false, luck: 0,
-    dmgMul: 1, critMul: 2, bossMul: 1, range: 1, rollCost: 1, volleyCost: 1, hpRegen: 0, boom: 0, fire: false };
+    dmgMul: 1, critMul: 2, bossMul: 1, range: 1, rollCost: 1, volleyCost: 1, hpRegen: 0, boom: 0, fire: false, bomb: false };
 }
 
 /**
