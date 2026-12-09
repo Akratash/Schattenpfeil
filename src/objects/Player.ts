@@ -13,6 +13,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   shieldReady = true;
   /** Sekunden bis der ultimative Pfeil wieder bereit ist. */
   ultCooldown = 0;
+  /** Jagdfieber: Sekunden mit mehr Tempo nach einem Sieg. */
+  hasteT = 0;
   private shieldT = 0;
   private cooldown = 0;
   private rollT = 0;
@@ -43,7 +45,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     const body = this.body as Phaser.Physics.Arcade.Body;
     const S = State.stats;
     this.energy = Math.min(PLAYER.energyMax, this.energy + S.regen * dt);
-    this.cooldown -= dt; this.shootAnim -= dt; this.invuln -= dt; this.ultCooldown = Math.max(0, this.ultCooldown - dt);
+    this.cooldown -= dt; this.hasteT -= dt; this.shootAnim -= dt; this.invuln -= dt; this.ultCooldown = Math.max(0, this.ultCooldown - dt);
     if (S.shield && !this.shieldReady) { this.shieldT -= dt; if (this.shieldT <= 0) this.shieldReady = true; }
 
     if (this.frozen) { body.setVelocity(0, 0); this.animate(false); this.syncParts(); c.consumeRoll(); c.consumeVolley(); c.consumeUlt(); return; }
@@ -62,7 +64,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       this.rollT -= dt;
       body.setVelocity(this.rollVec.x * PLAYER.rollSpeed, this.rollVec.y * PLAYER.rollSpeed);
     } else {
-      body.setVelocity(c.move.x * S.speed, c.move.y * S.speed);
+      const sp = S.speed * (this.hasteT > 0 ? 1 + S.killHaste : 1);
+      body.setVelocity(c.move.x * sp, c.move.y * sp);
       if (c.move.lengthSq() > 0.01) this.facing.copy(c.move).normalize();
     }
 
@@ -81,7 +84,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     const ult = c.consumeUlt();
     if (ult && State.level >= ULTIMATE.level && this.ultCooldown <= 0 && !this.rolling) {
       const a = ult.angle ?? aimAngle;
-      this.ultCooldown = ULTIMATE.cooldown;
+      this.ultCooldown = ULTIMATE.cooldown * S.ultCd;
       this.shootAnim = 0.4;
       this.facing.setToPolar(a, 1);
       this.spawnUltimate(this.x, this.y - 8, a);
@@ -107,7 +110,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     if (this.invuln > 0 || this.rolling) return false;
     const away = new Phaser.Math.Vector2(this.x - fromX, this.y - fromY).normalize();
     if (State.stats.shield && this.shieldReady) {
-      this.shieldReady = false; this.shieldT = 10; this.invuln = 0.5;
+      this.shieldReady = false; this.shieldT = State.stats.shieldCd; this.invuln = 0.5;
       this.knock.copy(away).scale(120);
       Audio.sfx(this.scene, 'sfx-accept', 0.5);
       return false;

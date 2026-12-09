@@ -210,7 +210,7 @@ export class WorldScene extends Phaser.Scene {
     this.player.frozen = this.dying || this.leaving;
     this.player.tick(dt, this.controls);
     const p = this.player;
-    for (const e of this.enemies) e.tick(dt, p.x, p.y);
+    for (const e of [...this.enemies]) if (e.active && !e.dead) e.tick(dt, p.x, p.y);
     for (const s of this.softCut) {
       if (Math.abs(s.x + 8 - p.x) < 9 && Math.abs(s.y + 12 - p.y) < 8 && p.rolling && s.active) this.cutSoft(s);
     }
@@ -250,6 +250,7 @@ export class WorldScene extends Phaser.Scene {
     if (this.boss && !this.boss.dead && this.boss.phase !== 'sleep') UI.setBoss(BOSSES[this.boss.id]?.name ?? 'Boss', this.boss.hp / this.boss.maxHp);
     this.updatePuzzles(dt);
     this.updateDark();
+    Audio.enforce();
     this.updateTrails(dt);
     if (State.stats.hpRegen > 0 && State.hp < State.stats.maxHp && !this.dying) {
       this.regenT += dt;
@@ -410,13 +411,13 @@ export class WorldScene extends Phaser.Scene {
     a.hitSet.add(e);
     const S = State.stats, crit = a.crit;
     if (S.frost) e.slowT = 2;
-    if (S.poison || S.fire) { e.poisonT = 3; e.poisonDps = S.poison + (S.fire ? 1 : 0); }
+    if (S.poison || S.fire) { e.poisonT = S.dotTime; e.poisonDps = S.poison + (S.fire ? 1 : 0); }
     const boss = e instanceof Boss;
     const weak = boss && e.id === 'quakmor' && S.fire ? 1.4 : 1;
     const dmg = Math.max(1, Math.round((S.dmg + (S.fire ? 1 : 0)) * S.dmgMul * (crit ? S.critMul : 1) * (boss ? S.bossMul * weak : 1)));
     const fx = a.x - Math.cos(a.rotation) * 10, fy = a.y - Math.sin(a.rotation) * 10;
     this.damageEnemy(e, dmg, fx, fy, crit);
-    if (crit) this.sparkle(e.x, e.y - 10, ARROW_TINT.crit);
+    if (crit) { this.sparkle(e.x, e.y - 10, ARROW_TINT.crit); if (S.critHeal && State.hp < S.maxHp) State.hp += 1; }
     if (S.boom > 0 && Math.random() < S.boom) this.explode(a.x, a.y, Math.max(1, Math.round(S.dmg * S.dmgMul)));
     else if (S.bomb) this.explode(a.x, a.y, Math.max(1, Math.round(dmg * 0.5)), e);
     if (a.bounce > 0) {
@@ -464,6 +465,7 @@ export class WorldScene extends Phaser.Scene {
     const coins = Phaser.Math.Between(d.gold[0], d.gold[1]);
     for (let i = 0; i < coins; i++) this.drop('coin', e.x, e.y - 4);
     if (Math.random() < d.heartChance * luck) this.drop('heart', e.x, e.y - 4);
+    if (State.stats.killHaste) this.player.hasteT = 3;
     if (Math.random() < State.stats.vamp) { State.hp = Math.min(State.stats.maxHp, State.hp + 2); Audio.sfx(this, 'sfx-heart', 0.4); }
     this.gainXp(d.xp, e.x, e.y - 20);
     if (e.kind === 'schleim' && State.has('quest-schleim') && !State.has('schleim-done')) {
@@ -493,7 +495,7 @@ export class WorldScene extends Phaser.Scene {
 
   private die() {
     this.dying = true;
-    Audio.current?.stop(); Audio.currentKey = '';
+    Audio.silence();
     Audio.sfx(this, 'sfx-gameover', 0.6);
     this.hud.gameOver(() => {
       State.hp = State.stats.maxHp; State.x = -1; State.y = -1; State.gold = Math.floor(State.gold / 2);
@@ -628,7 +630,7 @@ export class WorldScene extends Phaser.Scene {
     State.gold += gold;
     Audio.sfx(this, 'sfx-powerup', 0.6);
     this.hud.toast(`+${gold} Gold`);
-    this.time.delayedCall(400, () => this.hud.choose(title, rollChoices(State.ups), (id) => { State.addUpgrade(id); Audio.sfx(this, 'sfx-pick', 0.5); this.persist(); }));
+    this.time.delayedCall(400, () => this.hud.choose(title, rollChoices(State.ups, State.stats.chestChoices), (id) => { State.addUpgrade(id); Audio.sfx(this, 'sfx-pick', 0.5); this.persist(); }));
   }
 
   private useShrine() {
@@ -771,7 +773,7 @@ export class WorldScene extends Phaser.Scene {
       this.time.delayedCall(450, () => this.hud.dialog(c.key === 'tintakor' ? 'Großer Schlüssel\nEr ist mit Muscheln verkrustet und öffnet Tintakors Höhle.' : c.key === 'quakmor' ? 'Großer Schlüssel\nEr öffnet das Tor zu Quakmors Thronsaal.' : 'Großer Schlüssel\nEr öffnet die Tür zu Grimmzahns Halle.'));
       return;
     }
-    const choices = rollChoices(State.ups);
+    const choices = rollChoices(State.ups, State.stats.chestChoices);
     this.time.delayedCall(350, () => this.hud.choose('Truhe geöffnet!', choices, (id) => { State.addUpgrade(id); Audio.sfx(this, 'sfx-pick', 0.5); this.persist(); }));
   }
 
@@ -1226,7 +1228,7 @@ export class WorldScene extends Phaser.Scene {
   private killBoss(b: Boss) {
     b.dead = true;
     UI.setBoss(null);
-    Audio.current?.stop(); Audio.currentKey = '';
+    Audio.silence();
     const cam = this.cameras.main;
     cam.flash(400, 255, 255, 255); cam.shake(600, 0.01);
     Audio.sfx(this, 'sfx-kill', 0.8);

@@ -4,6 +4,7 @@ export interface Stats {
   vamp: number; maxHp: number; speed: number; regen: number; volley: number; shield: boolean; luck: number;
   /** Aus Stufen und Talenten */
   dmgMul: number; critMul: number; bossMul: number; range: number; rollCost: number; volleyCost: number; hpRegen: number; boom: number; fire: boolean; bomb: boolean;
+  critHeal: boolean; killHaste: number; shieldCd: number; dotTime: number; ultCd: number; chestChoices: number;
 }
 
 export interface Upgrade { id: string; name: string; desc: string; max: number; apply: (s: Stats) => void }
@@ -27,7 +28,8 @@ export const UPGRADES: Upgrade[] = [
 
 export function baseStats(): Stats {
   return { dmg: 2, cd: 0.42, arrows: 1, pierce: 0, bounce: 0, crit: 0.05, frost: false, poison: 0, vamp: 0, maxHp: 12, speed: 86, regen: 16, volley: 5, shield: false, luck: 0,
-    dmgMul: 1, critMul: 2, bossMul: 1, range: 1, rollCost: 1, volleyCost: 1, hpRegen: 0, boom: 0, fire: false, bomb: false };
+    dmgMul: 1, critMul: 2, bossMul: 1, range: 1, rollCost: 1, volleyCost: 1, hpRegen: 0, boom: 0, fire: false, bomb: false,
+    critHeal: false, killHaste: 0, shieldCd: 10, dotTime: 3, ultCd: 1, chestChoices: 3 };
 }
 
 /**
@@ -43,6 +45,16 @@ export const TALENTS: Upgrade[] = [
   { id: 't-spreng', name: 'Sprengspitzen', desc: '20 % Chance: Pfeil explodiert und trifft alle in der Nähe', max: 2, apply: (s) => { s.boom += 0.2; } },
   { id: 't-abprall', name: 'Abpraller', desc: 'Pfeile springen nach einem Treffer zum nächsten Gegner', max: 2, apply: (s) => { s.bounce += 1; } },
   { id: 't-schatz', name: 'Schatzsucher', desc: 'Gegner lassen viel mehr Gold fallen', max: 1, apply: (s) => { s.luck += 0.6; } },
+  { id: 't-raub', name: 'Lebensraub', desc: 'Kritische Treffer heilen ein Viertelherz', max: 1, apply: (s) => { s.critHeal = true; } },
+  { id: 't-fieber', name: 'Jagdfieber', desc: 'Nach jedem Sieg 3 Sek. lang 30 % schneller', max: 1, apply: (s) => { s.killHaste += 0.3; } },
+  { id: 't-panzer', name: 'Mondpanzer', desc: 'Mondschild, der alle 6 Sek. einen Treffer blockt', max: 1, apply: (s) => { s.shield = true; s.shieldCd = 6; } },
+  { id: 't-hand', name: 'Ruhige Hand', desc: '+10 % Chance auf kritische Treffer', max: 2, apply: (s) => { s.crit += 0.1; } },
+  { id: 't-dauer', name: 'Dauerfeuer', desc: 'Schießt 12 % schneller', max: 2, apply: (s) => { s.cd *= 0.88; } },
+  { id: 't-gift', name: 'Giftmischer', desc: 'Gift und Feuer brennen doppelt so lange und +1 Schaden', max: 1, apply: (s) => { s.dotTime = 6; s.poison += 1; } },
+  { id: 't-mond', name: 'Mondfokus', desc: 'Ultimativer Pfeil lädt 40 % schneller', max: 1, apply: (s) => { s.ultCd *= 0.6; } },
+  { id: 't-atem', name: 'Tiefer Atem', desc: 'Energie lädt 30 % schneller', max: 2, apply: (s) => { s.regen *= 1.3; } },
+  { id: 't-lanze', name: 'Lanzenspitze', desc: 'Pfeile durchbohren +1 Gegner', max: 2, apply: (s) => { s.pierce += 1; } },
+  { id: 't-glueck', name: 'Glückspilz', desc: 'Truhen bieten 4 statt 3 Verbesserungen zur Wahl', max: 1, apply: (s) => { s.chestChoices = 4; } },
   { id: 't-sturm', name: 'Sturmhagel', desc: 'Pfeilhagel kostet 35 % weniger Energie und feuert +2 Pfeile', max: 1, apply: (s) => { s.volleyCost *= 0.65; s.volley += 2; } },
 ];
 

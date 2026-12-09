@@ -38,13 +38,15 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
   }
 
   tick(dt: number, px: number, py: number) {
-    if (this.dead) return;
+    if (this.dead || !this.active) return;
     const body = this.body as Phaser.Physics.Arcade.Body;
     const d = this.def;
     this.slowT -= dt; this.modeT -= dt; this.shotT -= dt;
     if (this.poisonT > 0) {
       this.poisonT -= dt; this.poisonTick -= dt;
       if (this.poisonTick <= 0) { this.poisonTick = 1; this.onPoison?.(this, this.poisonDps); }
+      // Gift oder Feuer kann den Gegner hier toeten (und zerstoeren): dann nichts mehr tun
+      if (this.dead || !this.active) return;
     }
     const slow = this.slowT > 0 ? 0.5 : 1;
     const dist = Phaser.Math.Distance.Between(this.x, this.y, px, py);
@@ -109,6 +111,7 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
   get charging() { return this.mode === 'charge'; }
 
   private face(x: number, y: number, walk: boolean) {
+    if (!this.active || !this.anims) return;
     const dir = dirFromVec(x, y);
     if (walk) this.anims.play(`${this.def.sprite}-walk-${dir}`, true);
     else { this.anims.stop(); this.setFrame(DIR_COL[dir]); }

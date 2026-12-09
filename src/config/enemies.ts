@@ -17,11 +17,11 @@ import { State } from '../systems/State';
 
 export const BOSS_IDS = ['grimmzahn', 'quakmor', 'tintakor'];
 
-/** New Game+: normale Gegner +2 % pro Stufe, Bosse +3 % (Leben und Schaden); etwas mehr EP und Gold als Ausgleich. */
+/** New Game+: normale Gegner +2 % pro Stufe, Bosse +10 % (Leben und Schaden); etwas mehr EP und Gold als Ausgleich. */
 export function ngDef(kind: string, def: EnemyDef): EnemyDef {
   const n = State.ngp;
   if (!n) return def;
-  const m = 1 + n * (BOSS_IDS.includes(kind) ? 0.03 : 0.02), r = 1 + n * 0.05;
+  const m = 1 + n * (BOSS_IDS.includes(kind) ? 0.1 : 0.02), r = 1 + n * 0.05;
   return { ...def, hp: Math.round(def.hp * m), damage: def.damage * m, xp: Math.round(def.xp * r), gold: [Math.round(def.gold[0] * r), Math.round(def.gold[1] * r)] };
 }
 

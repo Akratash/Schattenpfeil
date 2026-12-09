@@ -67,6 +67,8 @@ export class Boss extends Enemy {
     if (this.poisonT > 0) {
       this.poisonT -= dt; this.poisonTick -= dt;
       if (this.poisonTick <= 0) { this.poisonTick = 1; this.onPoison?.(this, this.poisonDps); }
+      // Gift oder Feuer kann den Gegner hier toeten (und zerstoeren): dann nichts mehr tun
+      if (this.dead || !this.active) return;
     }
     this.slowT -= dt;
     const slow = this.slowT > 0 ? 0.7 : 1;

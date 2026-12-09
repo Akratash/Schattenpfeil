@@ -140,6 +140,27 @@ const FILES = {
   'music/grotte.ogg': 'Audio/Musics/18 - Aquatic.ogg',
   'sfx/wave.wav': 'Audio/Sounds/Ambient/WaveFar.wav',
 
+  // Mehr Talente, Land 4
+  'icons/t-raub.png': 'Items/Resource/GemRed.png',
+  'icons/t-fieber.png': 'Items/Equipment/Shoes/BootsLeather.png',
+  'icons/t-panzer.png': 'Items/Equipment/Armor/ArmorGold.png',
+  'icons/t-hand.png': 'Items/Symbol/Vision.png',
+  'icons/t-dauer.png': 'Items/Object/Hourglass.png',
+  'icons/t-gift.png': 'Items/Object/ScrollPlant.png',
+  'icons/t-mond.png': 'Items/Other/Moon.png',
+  'icons/t-atem.png': 'Items/Potion/WaterPot.png',
+  'icons/t-lanze.png': 'Items/Equipment/Weapon/Kunai.png',
+  'icons/t-glueck.png': 'Items/Other/Clover.png',
+  'icons/wind.png': 'Items/Object/ScrollThunder.png',
+  'actors/flam-idle.png': 'Actor/Boss/GiantFlam/Idle.png',
+  'actors/flam-hit.png': 'Actor/Boss/GiantFlam/Hit.png',
+  'actors/tengu-idle.png': 'Actor/Boss/TenguRed/Idle.png',
+  'actors/tengu-walk.png': 'Actor/Boss/TenguRed/Walk.png',
+  'actors/tengu-attack.png': 'Actor/Boss/TenguRed/Attack.png',
+  'actors/tengu-trans.png': 'Actor/Boss/TenguRed/Trans.png',
+  'music/wueste.ogg': 'Audio/Musics/30 - Ruins.ogg',
+  'music/sonnentempel.ogg': 'Audio/Musics/21 - Dungeon.ogg',
+  'music/boss3.ogg': 'Audio/Musics/28 - Tension.ogg',
 };
 
 for (const [dst, src] of Object.entries(FILES)) {
