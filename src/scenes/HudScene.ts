@@ -82,11 +82,13 @@ export class HudScene extends Phaser.Scene {
     const ultTxt = lv.level >= ULTIMATE.level ? (pl.ultCooldown > 0 ? ` · Ulti ${Math.ceil(pl.ultCooldown)} s` : ' · Ulti bereit') : '';
     UI.setLevel(lv.level, (State.ngp ? ` · NG+${State.ngp}` : '') + ultTxt);
     UI.setGoal(currentGoal());
-    const key = State.ups.join(',') + '|' + State.talents.join(',') + (State.stats.fire ? 'f' : '');
+    const key = State.ups.join(',') + '|' + State.talents.join(',') + (State.stats.fire ? 'f' : '') + (State.stats.bomb ? 'b' : '') + (State.has('windpfeile') ? 'w' : '');
     if (key !== this.buffKey) {
       this.buffKey = key;
       const all = [...UPGRADES, ...TALENTS], have = [...State.ups, ...State.talents];
       const list = all.filter((u) => have.includes(u.id)).map((u) => ({ id: u.id, name: u.name, level: have.filter((x2) => x2 === u.id).length }));
+      if (State.stats.bomb) list.unshift({ id: 'bombe', name: 'Bombenpfeile', level: 1 });
+      if (State.has('windpfeile')) list.unshift({ id: 'wind', name: 'Windpfeile', level: 1 });
       if (State.stats.fire) list.unshift({ id: 'feuer', name: 'Feuerpfeile', level: 1 });
       UI.setBuffs(list);
     }

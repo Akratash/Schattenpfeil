@@ -15,7 +15,7 @@ export interface EnemyDef {
 
 import { State } from '../systems/State';
 
-export const BOSS_IDS = ['grimmzahn', 'quakmor', 'tintakor'];
+export const BOSS_IDS = ['grimmzahn', 'quakmor', 'tintakor', 'glutgeist', 'karuun'];
 
 /** New Game+: normale Gegner +2 % pro Stufe, Bosse +10 % (Leben und Schaden); etwas mehr EP und Gold als Ausgleich. */
 export function ngDef(kind: string, def: EnemyDef): EnemyDef {
@@ -41,5 +41,12 @@ export const ENEMIES: Record<string, EnemyDef> = {
   fisch: { name: 'Springfisch', sprite: 'fisch', hp: 24, speed: 66, damage: 5, aggro: 130, behavior: 'charger', gold: [3, 6], heartChance: 0.18, xp: 24 },
   schaedel: { name: 'Piratenschädel', sprite: 'schaedel', hp: 42, speed: 50, damage: 6, aggro: 120, behavior: 'chase', gold: [6, 10], heartChance: 0.35, xp: 36 },
   tintakor: { name: 'Tintakor', sprite: 'squid-idle', hp: 700, speed: 48, damage: 6, aggro: 999, behavior: 'chase', gold: [80, 100], heartChance: 1, xp: 450 },
+  // Land 4: Glutwüste
+  skorpion: { name: 'Sandspinne', sprite: 'skorpion', hp: 34, speed: 60, damage: 5, aggro: 130, behavior: 'chase', gold: [4, 7], heartChance: 0.2, xp: 30 },
+  viper: { name: 'Wüstenviper', sprite: 'viper', hp: 32, speed: 74, damage: 6, aggro: 140, behavior: 'charger', gold: [4, 7], heartChance: 0.2, xp: 32 },
+  flammling: { name: 'Flammling', sprite: 'flammling', hp: 30, speed: 44, damage: 5, aggro: 170, behavior: 'ranged', gold: [4, 8], heartChance: 0.2, xp: 34 },
+  zyklop: { name: 'Zyklop', sprite: 'zyklop', hp: 70, speed: 36, damage: 8, aggro: 120, behavior: 'charger', gold: [8, 14], heartChance: 0.4, xp: 55 },
+  glutgeist: { name: 'Glutgeist', sprite: 'flam-idle', hp: 600, speed: 40, damage: 6, aggro: 999, behavior: 'chase', gold: [60, 80], heartChance: 1, xp: 380 },
+  karuun: { name: 'Karuun', sprite: 'tengu-idle', hp: 1000, speed: 54, damage: 7, aggro: 999, behavior: 'chase', gold: [120, 150], heartChance: 1, xp: 650 },
   grimmzahn: { name: 'Grimmzahn', sprite: 'boss-idle', hp: 220, speed: 50, damage: 3, aggro: 999, behavior: 'chase', gold: [30, 40], heartChance: 1, xp: 120 },
 };

@@ -160,6 +160,14 @@ const FILES = {
   'actors/tengu-trans.png': 'Actor/Boss/TenguRed/Trans.png',
   'music/wueste.ogg': 'Audio/Musics/30 - Ruins.ogg',
   'music/sonnentempel.ogg': 'Audio/Musics/21 - Dungeon.ogg',
+  'actors/skorpion.png': 'Actor/Monster/SpiderYellow/SpriteSheet.png',
+  'actors/viper.png': 'Actor/Monster/Snake3/Snake3.png',
+  'actors/flammling.png': 'Actor/Monster/Flam/SpriteSheet.png',
+  'actors/zyklop.png': 'Actor/Monster/Cyclope/SpriteSheet.png',
+  'actors/face-karuun.png': 'Actor/Boss/TenguRed/Faceset.png',
+  'actors/face-glutgeist.png': 'Actor/Boss/GiantFlam/Faceset.png',
+  'tiles/desert.png': 'Backgrounds/Tilesets/TilesetDesert.png',
+  'items/kelch.png': 'Items/Treasure/GoldCup.png',
   'music/boss3.ogg': 'Audio/Musics/28 - Tension.ogg',
 };
 

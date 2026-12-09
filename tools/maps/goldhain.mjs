@@ -15,6 +15,8 @@ dirt.path([[34, 30], [33, 22], [30, 15], [30, 10]], 3, DIRT);
 dirt.path([[58, 29], [60, 40], [62, 50], [62, 55]], 3, DIRT);
 dirt.disc(4, 32, 4, 3, DIRT);
 dirt.disc(30, 9, 4, 2.5, DIRT);
+// Pfad nach Norden zur Glutwüste (Land 4)
+dirt.path([[31, 8], [34, 5], [34, -2]], 3, DIRT);
 dirt.disc(89, 30, 4, 3.5, DIRT);
 dirt.clean(DIRT);
 
@@ -41,6 +43,7 @@ function wall(x, y) {
   if (edge >= 3) return false;
   if (x < 7 && y > 28 && y < 36) return false;
   if (x > 85 && x < 98 && y > 27 && y < 33) return false;
+  if (x >= 32 && x <= 36 && y < 4) return false;
   return true;
 }
 
@@ -69,6 +72,7 @@ const forest = (x, y) => {
   const edge = Math.min(x, y, W - 1 - x, H - 1 - y);
   if (x < 7 && y > 28 && y < 36) return false; // Weg nach Westen (Dorf)
   if (x > 90 && y > 27 && y < 33) return false; // Höhleneingang im Osten
+  if (x >= 31 && x <= 37 && y < 8) return false; // Pfad nach Norden
   if (edge < 4) return true;
   return hash(Math.floor(x / 3), Math.floor(y / 3), 21) > 0.72;
 };
@@ -88,7 +92,7 @@ for (let y = 2; y < H - 2; y++) for (let x = 2; x < W - 2; x++) {
   const roll = hash(x, y, 77); let acc = 0;
   for (const [kind, p] of SMALL) { acc += p; if (roll < acc) { if (clear.get(x, y) && !kind.startsWith('flower') && !kind.startsWith('tall')) break; deco(kind, x, y); break; } }
 }
-deco('oak', 26, 12, 2, 2); deco('oak', 35, 6, 2, 2); deco('stump_big', 66, 53, 2, 2); deco('rock_big', 57, 57, 2, 2);
+deco('oak', 26, 12, 2, 2); deco('oak', 22, 8, 2, 2); deco('stump_big', 66, 53, 2, 2); deco('rock_big', 57, 57, 2, 2);
 
 // Spieler, Truhen, Schilder, Ausgaenge
 const px = (t) => t * 16 + 8;
@@ -96,11 +100,15 @@ objects.push({ type: 'spawn', name: 'west', x: px(3), y: px(32) });
 objects.push({ type: 'spawn', name: 'hoehle', x: px(93), y: px(30) });
 objects.push({ type: 'exit', name: 'zur-hoehle', x: px(97), y: px(30), props: { to: 'hoehle', spawn: 'eingang', w: 24, h: 80, look: 'cave' } });
 objects.push({ type: 'exit', name: 'zum-dorf', x: px(0), y: px(32), props: { to: 'mondhain', spawn: 'ost', w: 16, h: 112 } });
+objects.push({ type: 'spawn', name: 'nord', x: px(34), y: px(3) });
+objects.push({ type: 'exit', name: 'zur-wueste', x: px(34), y: px(0), props: { to: 'wueste', spawn: 'sued', w: 80, h: 16, need: 'land3-done',
+  needtext: 'Heißer Wind\nVon Norden weht glühend heiße Luft. Bertram sagt, erst muss der dritte Mondsplitter zurück ins Dorf.' } });
+objects.push({ type: 'sign', x: px(37), y: px(5), props: { text: 'Norden: Glutwüste\nNimm genug Wasser mit!' } });
 objects.push({ type: 'questitem', name: 'ring', x: px(14), y: px(52) });
 objects.push({ type: 'chest', name: 'truhe-lichtung', x: px(30), y: px(7) });
 objects.push({ type: 'chest', name: 'truhe-senke', x: px(63), y: px(57) });
 objects.push({ type: 'chest', name: 'truhe-versteck', x: px(8), y: px(55) });
-objects.push({ type: 'sign', x: px(7), y: px(29), props: { text: 'Goldhainwald\nWesten: Dorf Mondhain\nOsten: Grimmzahns Höhle' } });
+objects.push({ type: 'sign', x: px(7), y: px(29), props: { text: 'Goldhainwald\nWesten: Dorf Mondhain\nOsten: Grimmzahns Höhle\nNorden: Glutwüste' } });
 objects.push({ type: 'sign', x: px(36), y: px(28), props: { text: 'Norden: Alte Lichtung\nSüden: Hainwald-Senke\nOsten: Grimmzahns Höhle' } });
 objects.push({ type: 'sign', x: px(87), y: px(27), props: { text: 'Grimmzahns Höhle\nHier haust Grimmzahn, der Wächter des Waldes.\nNur wer stark genug ist, kehrt zurück.' } });
 

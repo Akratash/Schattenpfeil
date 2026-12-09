@@ -210,6 +210,34 @@ const CHARS = {
       ...SKIRT,
     ],
   },
+  samira: {
+    pal: { a: 'e8d8b0', A: 'c0b088', t: '2a8a8a', T: '1e6a6a', d: '2a8a8a', D: '1e6a6a', g: 'd0a040', G: 'f0d070' },
+    rows: [
+      '......oooo......',
+      '.....oaaaAo.....',
+      '....oaaaaaao....',
+      '...oaaaaaaaao...',
+      '...oaAssssAao...',
+      '...oasesseSao...',
+      '...oaaaaaaaao...',
+      '....ooaaaaoo....',
+      ...TORSO, ...SKIRT,
+    ],
+  },
+  hamid: {
+    pal: { w: 'f0ece0', W: 'c8c0b0', r: 'c83030', h: '3a2a1c', t: 'd07030', T: 'a05020', p: '8a6a4a', g: '6a3a20', G: 'd8b060' },
+    rows: [
+      '.....oooooo.....',
+      '....owwwwwwo....',
+      '...owwWwrwWwo...',
+      '...owwwwwwwwo...',
+      '...ohsesseSho...',
+      '...ohssssssho...',
+      '...ohhsSshhho...',
+      '....ohhhhhho....',
+      ...TORSO, ...LEGS,
+    ],
+  },
 };
 
 for (const [name, c] of Object.entries(CHARS)) {

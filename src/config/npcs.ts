@@ -4,12 +4,13 @@ import { State } from '../systems/State';
  * Dorfbewohner von Mondhain und Leute in den Sümpfen. Jede Seite ist ein Dialogfenster (erste Zeile = Name).
  * Die Texte haengen vom Spielstand ab (Flags in State.flags).
  */
-export type TalkThen = 'intro' | 'quest-ring' | 'ring-reward' | 'land1' | 'land2' | 'land3' | 'ngplus' | 'sumpf' | 'quest-perlen' | 'perlen-reward'
+export type TalkThen = 'intro' | 'quest-ring' | 'ring-reward' | 'land1' | 'land2' | 'land3' | 'land4' | 'ngplus' | 'quest-kelche' | 'kelche-reward' | 'quest-spinnen' | 'spinnen-reward' | 'sumpf' | 'quest-perlen' | 'perlen-reward'
   | 'quest-katze' | 'katze-reward' | 'quest-schleim' | 'schleim-reward' | 'quest-blueten' | 'blueten-reward';
 export interface Talk { pages: string[]; then?: TalkThen }
 
 const boss = () => State.bosses.includes('grimmzahn');
 const land1 = () => State.has('land1-done');
+const kelchCount = () => ['kelch1', 'kelch2', 'kelch3'].filter((b) => State.has(b)).length;
 const bluetenCount = () => ['bluete1', 'bluete2', 'bluete3'].filter((b) => State.has(b)).length;
 
 export const NPCS: Record<string, { name: string; talk: () => Talk }> = {
@@ -17,9 +18,18 @@ export const NPCS: Record<string, { name: string; talk: () => Talk }> = {
     name: 'Ältester Bertram',
     talk: () => {
       const n = 'Ältester Bertram\n';
-      if (State.has('land3-done')) return { then: 'ngplus', pages: [
-        n + 'Drei Splitter, Nyra. Der Mondstein summt schon wieder leise, hörst du es?',
-        n + 'Bis der Weg zum vierten Splitter frei ist, kannst du die Reise noch einmal antreten. Die Monster sind dann stärker, aber du auch.',
+      if (State.has('land4-done')) return { then: 'ngplus', pages: [
+        n + 'Vier Splitter, Nyra. Der Mondstein ist schon halb geheilt. Nachts leuchtet er wie ein kleiner Mond über dem Dorf.',
+        n + 'Bis der Weg zum fünften Splitter frei ist, kannst du die Reise noch einmal antreten. Die Monster sind dann stärker, aber du auch.',
+      ] };
+      if (State.has('splitter-4')) return { then: 'land4', pages: [
+        n + 'Der vierte Splitter! Er ist ganz warm, wie ein Stein in der Mittagssonne. Und Karuun ist fort? Du bist unglaublich.',
+        n + 'Die Hälfte ist geschafft. Vier Splitter fehlen noch, aber heute Abend feiern wir!',
+      ] };
+      if (State.has('land3-done')) return { pages: [
+        n + 'Der vierte Splitter fiel in die Glutwüste. Der Weg dorthin führt durch den Goldhainwald, an der alten Lichtung vorbei nach Norden.',
+        n + 'Im Sonnentempel haust Karuun, ein Sturmtengu. Vor dem Tempel tobt ein heißer Sturm. Man sagt, nur wer den Wind selbst beherrscht, kommt hinein.',
+        n + 'Im Glutkrater im Osten der Wüste soll ein Feuergeist etwas bewachen, das dir hilft. Und such die Karawane, die Händler dort wissen viel.',
       ] };
       if (State.has('splitter-3')) return { then: 'land3', pages: [
         n + 'Der dritte Splitter! Er glänzt wie Perlmutt. Und Tintakor ist zurück in der Tiefe? Unglaublich.',
@@ -129,6 +139,38 @@ export const NPCS: Record<string, { name: string; talk: () => Talk }> = {
         n + 'Ahoi! Seit Tintakor in der Grotte haust, traut sich kein Fisch mehr an die Küste. Und meine Perlen hat die Flut auch noch geklaut.',
         n + 'Drei Stück waren es. Findest du sie? Ich zahle gut, so gut ein alter Fischer eben zahlen kann.',
         n + 'Ach, und wenn du Flaschenpost findest: Käpt\'n Rotbart hat hier früher seinen Schatz versteckt. Sagt man.',
+      ] };
+    },
+  },
+  samira: {
+    name: 'Samira',
+    talk: () => {
+      const n = 'Samira\n';
+      const k = kelchCount();
+      if (State.has('kelche-done')) return { pages: [n + 'Die Kelche stehen wieder im Zelt meiner Mutter. Möge der Wind dir immer im Rücken stehen, Nyra.'] };
+      if (State.has('quest-kelche') && k >= 3) return { then: 'kelche-reward', pages: [
+        n + 'Alle drei Goldkelche! Meine Familie wird dir das nie vergessen.',
+        n + 'Nimm etwas Gold. Und meinen Segen, er ist mehr wert als Gold.',
+      ] };
+      if (State.has('quest-kelche')) return { pages: [n + `${k} von 3 Kelchen. Der Sturm hat sie weit getragen: in den Nordwesten, an den Westrand und in die alte Ruine im Südosten. Die Ruine ist zugemauert, da hilft nur Gewalt.`] };
+      return { then: 'quest-kelche', pages: [
+        n + 'Ein Mondkind in der Oase? Willkommen. Setz dich in den Schatten, die Sonne hier ist gnadenlos.',
+        n + 'Ein Sandsturm hat drei Goldkelche aus unserem Zelt geweht. Sie sind seit Generationen in meiner Familie.',
+        n + 'Wenn du sie findest, bekommst du etwas, das kein Händler verkauft. Und siehst du den Stein auf der Insel im Teich? Den bewegt nur der Wind.',
+      ] };
+    },
+  },
+  hamid: {
+    name: 'Karawanenführer Hamid',
+    talk: () => {
+      const n = 'Karawanenführer Hamid\n';
+      if (State.has('spinnen-done')) return { pages: [n + 'Meine Kamele schlafen wieder ruhig. Ein Rat: Zyklopen stürmen los, wenn ihr Auge rot glüht. Dann zur Seite rollen!'] };
+      if (State.has('spinnen-erledigt')) return { then: 'spinnen-reward', pages: [n + 'Zehn Sandspinnen? Bei allen Dünen! Hier, ehrlich verdient.'] };
+      if (State.has('quest-spinnen')) return { pages: [n + `Bisher ${Math.min(10, State.counts.spinnen ?? 0)} von 10 Sandspinnen. Sie lauern überall im Sand, besonders hier im Süden.`] };
+      return { then: 'quest-spinnen', pages: [
+        n + 'Halt, Reisende! Ach, du bist das Mädchen aus Mondhain. Gut, dass du kommst.',
+        n + 'Sandspinnen beißen meine Kamele, sobald es dunkel wird. Erledige zehn von ihnen, dann zahle ich gut.',
+        n + 'Und wenn du zum Sonnentempel willst: Der Sturm vor dem Tor lässt niemanden durch. Frag im Glutkrater im Osten nach, da liegt etwas, das den Wind bändigt.',
       ] };
     },
   },

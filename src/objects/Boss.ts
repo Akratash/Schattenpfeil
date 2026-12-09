@@ -11,16 +11,31 @@ type Mode = 'sleep' | 'intro' | 'stalk' | 'windup' | 'dash' | 'stunned' | 'jump'
  * - Prankenhieb: wenn Nyra nah ist.
  */
 /** Aussehen und Eigenheiten je Boss. */
-const LOOK: Record<string, { anim: string; fw: number; fh: number; body: [number, number, number, number]; shadow: number; jumpChance: number; summon: string }> = {
-  grimmzahn: { anim: 'boss', fw: 60, fh: 60, body: [30, 16, 15, 38], shadow: 34, jumpChance: 0.5, summon: '' },
-  quakmor: { anim: 'frog', fw: 40, fh: 40, body: [26, 12, 7, 26], shadow: 30, jumpChance: 0.65, summon: 'schleim' },
+interface Look {
+  anim: string; fw: number; fh: number; body: [number, number, number, number]; shadow: number; jumpChance: number; summon: string;
+  /** Fusspunkt (Anteil der Bildhoehe) */
+  oy: number;
+  /** "Sprung" als Verschwinden und Wiederauftauchen statt Bogen */
+  fade?: boolean;
+  /** Splitterring bei jeder Landung (sonst erst ab halber Kraft) */
+  shardsAlways?: boolean;
+  /** Zusaetzliche Ansturm-Wiederholungen ab halber Kraft */
+  dashes: number;
+}
+const LOOK: Record<string, Look> = {
+  grimmzahn: { anim: 'boss', fw: 60, fh: 60, body: [30, 16, 15, 38], shadow: 34, jumpChance: 0.5, summon: '', oy: 0.92, dashes: 1 },
+  quakmor: { anim: 'frog', fw: 40, fh: 40, body: [26, 12, 7, 26], shadow: 30, jumpChance: 0.65, summon: 'schleim', oy: 0.92, dashes: 1 },
   // Tintakor taucht beim "Sprung" ab und schiesst an Nyras Stelle wieder hoch
-  tintakor: { anim: 'squid', fw: 76, fh: 79, body: [40, 18, 18, 56], shadow: 44, jumpChance: 0.55, summon: 'krabbe' },
+  tintakor: { anim: 'squid', fw: 76, fh: 79, body: [40, 18, 18, 56], shadow: 44, jumpChance: 0.55, summon: 'krabbe', oy: 0.92, fade: true, dashes: 1 },
+  // Glutgeist zerfaellt zu Glut, erscheint unter Nyra und sprueht jedes Mal Feuer im Kreis
+  glutgeist: { anim: 'flam', fw: 50, fh: 50, body: [28, 14, 11, 32], shadow: 34, jumpChance: 0.6, summon: 'flammling', oy: 0.94, fade: true, shardsAlways: true, dashes: 1 },
+  // Karuun: schneller Sturmtengu, stuermt ab halber Kraft dreimal hintereinander
+  karuun: { anim: 'tengu', fw: 82, fh: 82, body: [34, 14, 24, 44], shadow: 40, jumpChance: 0.45, summon: 'viper', oy: 0.71, dashes: 2 },
 };
 
 export class Boss extends Enemy {
   readonly id: string;
-  private look: (typeof LOOK)[string];
+  private look: Look;
   phase: Mode = 'sleep';
   private t = 0;
   private dir = new Phaser.Math.Vector2();
@@ -45,7 +60,7 @@ export class Boss extends Enemy {
     this.look = LOOK[id] ?? LOOK.grimmzahn;
     const b = this.look.body;
     this.setTexture(`${this.look.anim}-idle`, 0);
-    this.setOrigin(0.5, 0.92);
+    this.setOrigin(0.5, this.look.oy);
     (this.body as Phaser.Physics.Arcade.Body).setSize(b[0], b[1]).setOffset(b[2], b[3]).setImmovable(true);
     this.shadow.setSize(this.look.shadow, 10);
   }
@@ -111,7 +126,7 @@ export class Boss extends Enemy {
           break;
         }
         if (this.t <= 0) {
-          if (this.phase2 && this.dashes < 1) { this.dashes++; this.phase = 'windup'; this.t = 0.35; this.anim('charge'); }
+          if (this.phase2 && this.dashes < this.look.dashes) { this.dashes++; this.phase = 'windup'; this.t = 0.35; this.anim('charge'); }
           else { this.dashes = 0; this.phase = 'stalk'; this.t = 0.8 * fast; this.anim('idle'); }
         }
         break;
@@ -124,15 +139,15 @@ export class Boss extends Enemy {
         const k = Math.min(1, this.jumpT / 0.8);
         const x = Phaser.Math.Linear(this.jumpFrom.x, this.jumpTo.x, k), y = Phaser.Math.Linear(this.jumpFrom.y, this.jumpTo.y, k);
         body.reset(x, y);
-        this.setDisplayOrigin(this.look.fw / 2, this.look.fh * 0.92 + (this.look.anim === 'squid' ? 0 : Math.sin(k * Math.PI) * 40));
-        if (this.look.anim === 'squid') this.setAlpha(k < 0.5 ? 1 - k * 2 : (k - 0.5) * 2);
+        this.setDisplayOrigin(this.look.fw / 2, this.look.fh * this.look.oy + (this.look.fade ? 0 : Math.sin(k * Math.PI) * 40));
+        if (this.look.fade) this.setAlpha(k < 0.5 ? 1 - k * 2 : (k - 0.5) * 2);
         if (k >= 1) {
-          this.setOrigin(0.5, 0.92).setAlpha(1);
+          this.setOrigin(0.5, this.look.oy).setAlpha(1);
           body.checkCollision.none = false;
           this.marker?.destroy(); this.marker = undefined;
           this.scene.cameras.main.shake(250, 0.012);
           this.onShockwave(this.x, this.y, this.phase2 ? 54 : 44);
-          if (this.phase2) this.onShards(this.x, this.y - 10, 10);
+          if (this.phase2 || this.look.shardsAlways) this.onShards(this.x, this.y - 10, this.phase2 ? 12 : 8);
           if (this.look.summon && (this.phase2 ? Math.random() < 0.6 : Math.random() < 0.25)) this.onSummon(this.look.summon, this.x, this.y);
           this.phase = 'stalk'; this.t = 1.0 * fast; this.anim('idle');
         }

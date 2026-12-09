@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { DIR_COL } from '../config/game';
 
-const NPC_SPRITES = ['aeltester', 'hilde', 'kind', 'jaeger', 'frau', 'bauer', 'morla', 'ole'];
+const NPC_SPRITES = ['aeltester', 'hilde', 'kind', 'jaeger', 'frau', 'bauer', 'morla', 'ole', 'samira', 'hamid'];
 
 /** Laedt alle Dateien und legt Animationen an. */
 export class BootScene extends Phaser.Scene {
@@ -52,20 +52,26 @@ export class BootScene extends Phaser.Scene {
     for (const k of ['krabbe', 'oktopus', 'fisch', 'schaedel']) sheet(k, `actors/${k}.png`);
     for (const k of ['idle', 'walk', 'shoot', 'attack', 'dive']) sheet(`squid-${k}`, `actors/squid-${k}.png`, 76, 79);
     this.load.image('bottle', P + 'items/bottle.png');
+    // Land 4
+    this.load.image('tiles-desert', P + 'tiles/desert.png');
+    this.load.image('kelch', P + 'items/kelch.png');
+    for (const k of ['skorpion', 'viper', 'flammling', 'zyklop']) sheet(k, `actors/${k}.png`);
+    for (const k of ['idle', 'hit']) sheet(`flam-${k}`, `actors/flam-${k}.png`, 50, 50);
+    for (const k of ['idle', 'walk', 'attack', 'trans']) sheet(`tengu-${k}`, `actors/tengu-${k}.png`, 82, 82);
     sheet('bigchest', 'items/bigchest.png', 16, 14);
     sheet('nature16', 'tiles/nature.png');
     this.load.tilemapTiledJSON('goldhain', 'maps/goldhain.json');
     this.load.tilemapTiledJSON('hoehle', 'maps/hoehle.json');
-    for (const m of ['mondhain', 'nebel', 'tempel', 'kueste', 'grotte']) this.load.tilemapTiledJSON(m, `maps/${m}.json`);
+    for (const m of ['mondhain', 'nebel', 'tempel', 'kueste', 'grotte', 'wueste', 'krater', 'sonnentempel']) this.load.tilemapTiledJSON(m, `maps/${m}.json`);
     this.load.audio('music-title', P + 'music/title.ogg');
     this.load.audio('music-goldhain', P + 'music/goldhain.ogg');
-    for (const m of ['cave', 'fight', 'victory', 'mondhain', 'nebel', 'tempel', 'boss2', 'kueste', 'grotte']) this.load.audio(`music-${m}`, `${P}music/${m}.ogg`);
+    for (const m of ['cave', 'fight', 'victory', 'mondhain', 'nebel', 'tempel', 'boss2', 'kueste', 'grotte', 'wueste', 'sonnentempel', 'boss3']) this.load.audio(`music-${m}`, `${P}music/${m}.ogg`);
     for (const s of ['shoot', 'volley', 'roll', 'hit', 'hurt', 'kill', 'coin', 'heart', 'chest', 'pick', 'accept', 'text', 'gameover', 'grass', 'impact', 'impact2', 'powerup', 'fire', 'solve', 'unlock', 'boom', 'splash', 'crystal', 'levelup', 'wave']) this.load.audio(`sfx-${s}`, `${P}sfx/${s}.ogg`);
   }
 
   create() {
     const a = this.anims;
-    for (const key of ['nyra', 'wolf', 'kobold', 'gnoll', 'schleim', 'natter', 'kappa', 'panzer', 'krabbe', 'oktopus', 'fisch', 'schaedel']) {
+    for (const key of ['nyra', 'wolf', 'kobold', 'gnoll', 'schleim', 'natter', 'kappa', 'panzer', 'krabbe', 'oktopus', 'fisch', 'schaedel', 'skorpion', 'viper', 'flammling', 'zyklop']) {
       for (const [dir, col] of Object.entries(DIR_COL)) {
         a.create({ key: `${key}-walk-${dir}`, frames: a.generateFrameNumbers(key, { frames: [col, col + 4, col + 8, col + 12] }), frameRate: key === 'wolf' ? 10 : 8, repeat: -1 });
       }
@@ -81,6 +87,17 @@ export class BootScene extends Phaser.Scene {
     a.create({ key: 'frog-roar', frames: a.generateFrameNumbers('frog-attack', { frames: [0, 1, 2, 1, 2, 1] }), frameRate: 10, repeat: -1 });
     a.create({ key: 'frog-attack', frames: a.generateFrameNumbers('frog-attack', { start: 0, end: 2 }), frameRate: 10 });
     a.create({ key: 'frog-jump', frames: a.generateFrameNumbers('frog-jump', { start: 0, end: 5 }), frameRate: 8 });
+    a.create({ key: 'flam-idle', frames: a.generateFrameNumbers('flam-idle', { start: 0, end: 4 }), frameRate: 8, repeat: -1 });
+    a.create({ key: 'flam-charge', frames: a.generateFrameNumbers('flam-hit', { start: 0, end: 2 }), frameRate: 12, repeat: -1 });
+    a.create({ key: 'flam-roar', frames: a.generateFrameNumbers('flam-hit', { frames: [0, 1, 2, 1] }), frameRate: 10, repeat: -1 });
+    a.create({ key: 'flam-attack', frames: a.generateFrameNumbers('flam-hit', { start: 0, end: 2 }), frameRate: 10 });
+    a.create({ key: 'flam-jump', frames: a.generateFrameNumbers('flam-idle', { start: 0, end: 4 }), frameRate: 14, repeat: -1 });
+    a.create({ key: 'tengu-idle', frames: a.generateFrameNumbers('tengu-idle', { start: 0, end: 5 }), frameRate: 8, repeat: -1 });
+    a.create({ key: 'tengu-charge', frames: a.generateFrameNumbers('tengu-walk', { start: 0, end: 9 }), frameRate: 16, repeat: -1 });
+    a.create({ key: 'tengu-roar', frames: a.generateFrameNumbers('tengu-attack', { frames: [0, 1, 2, 3, 2, 1] }), frameRate: 10, repeat: -1 });
+    a.create({ key: 'tengu-attack', frames: a.generateFrameNumbers('tengu-attack', { frames: [1, 2, 3, 12, 13, 14] }), frameRate: 14 });
+    a.create({ key: 'tengu-jump', frames: a.generateFrameNumbers('tengu-attack', { start: 4, end: 11 }), frameRate: 10 });
+    a.create({ key: 'tengu-trans', frames: a.generateFrameNumbers('tengu-trans', { start: 0, end: 10 }), frameRate: 10 });
     a.create({ key: 'squid-idle', frames: a.generateFrameNumbers('squid-idle', { start: 0, end: 3 }), frameRate: 6, repeat: -1 });
     a.create({ key: 'squid-charge', frames: a.generateFrameNumbers('squid-walk', { start: 0, end: 3 }), frameRate: 10, repeat: -1 });
     a.create({ key: 'squid-roar', frames: a.generateFrameNumbers('squid-shoot', { start: 0, end: 4 }), frameRate: 10, repeat: -1 });

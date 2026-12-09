@@ -117,6 +117,12 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     else { this.anims.stop(); this.setFrame(DIR_COL[dir]); }
   }
 
+  /** Zusaetzlicher Rueckstoss (Windpfeile). */
+  shove(fromX: number, fromY: number, power: number) {
+    if (this.dead) return;
+    this.knock.set(this.x - fromX, this.y - fromY).normalize().scale(this.def.behavior === 'charger' ? power * 0.6 : power);
+  }
+
   hit(dmg: number, fromX: number, fromY: number, power = 140) {
     if (this.dead) return false;
     this.hp -= dmg;

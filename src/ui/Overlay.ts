@@ -61,6 +61,9 @@ const CSS = `
 #ui .buffs img { height: calc(var(--u) * 12px); }
 #ui .buffs span { position: absolute; right: calc(var(--u) * -1.5px); bottom: calc(var(--u) * -2px); font-size: calc(var(--u) * 6px); font-weight: bold; color: #ffd98a; text-shadow: 0 0 calc(var(--u) * 1px) #000, 0 0 calc(var(--u) * 2px) #000; }
 #ui .card img { height: calc(var(--u) * 24px); margin: 0 auto; }
+#ui .cards.many { gap: calc(var(--u) * 5px); }
+#ui .cards.many .card { width: calc(var(--u) * 84px); padding: calc(var(--u) * 8px) calc(var(--u) * 5px); }
+#ui .cards.many .card .desc { font-size: calc(var(--u) * 7.5px); }
 #ui .lvl { position: absolute; left: calc(var(--u) * 6px); top: calc(var(--u) * 40px); font-size: calc(var(--u) * 7px); font-weight: bold; color: #b8e0ff; text-shadow: 0 0 calc(var(--u) * 2px) #000; }
 #ui .keys { position: absolute; left: calc(var(--u) * 6px); bottom: calc(var(--u) * 4px); font-size: calc(var(--u) * 6.5px); color: #fffc; text-shadow: 0 0 calc(var(--u) * 2px) #000; transition: opacity .8s; }
 #ui .boss { position: absolute; left: 50%; top: calc(var(--u) * 5px); transform: translateX(-50%); width: calc(var(--u) * 180px); text-align: center; text-shadow: 0 0 calc(var(--u) * 2px) #000; }
@@ -114,6 +117,11 @@ class Overlay {
     const style = document.createElement('style'); style.textContent = CSS; document.head.appendChild(style);
     this.root = document.createElement('div'); this.root.id = 'ui'; document.body.appendChild(this.root);
     this.lvlEl = this.add('lvl'); this.goalEl = this.add('goal'); this.buffsEl = this.add('buffs'); this.keysEl = this.add('keys');
+    // Buffs immer unter dem Ziel (mit Nebenaufgaben ist das Ziel mehrzeilig)
+    new ResizeObserver(() => {
+      const g = this.goalEl;
+      this.buffsEl.style.top = g.textContent ? `calc(${g.offsetTop + g.offsetHeight}px + var(--u) * 3px)` : '';
+    }).observe(this.goalEl);
     this.setHud(false);
     this.layout();
     game.scale.on('resize', () => this.layout());
@@ -172,8 +180,9 @@ class Overlay {
 
   // ---------- Truhe: Karte waehlen, dann bestaetigen ----------
   choose(title: string, sub: string, choices: Choice[], onPick: (id: string) => void) {
-    const veil = this.add('veil', `<h2>${esc(title)}</h2><div class="sub">${esc(sub)}</div><div class="cards"></div><button class="ok" disabled>Bestätigen</button><div class="hint">Karte antippen, dann bestätigen · Tastatur: 1 / 2 / 3, Enter</div>`);
+    const veil = this.add('veil', `<h2>${esc(title)}</h2><div class="sub">${esc(sub)}</div><div class="cards"></div><button class="ok" disabled>Bestätigen</button><div class="hint">Karte antippen, dann bestätigen · Tastatur: ${choices.map((_, i) => i + 1).join(' / ')}, Enter</div>`);
     const cardsEl = veil.querySelector('.cards')!, ok = veil.querySelector('.ok') as HTMLButtonElement;
+    if (choices.length >= 4) cardsEl.classList.add('many');
     let sel = -1;
     const opened = performance.now();
     const cards = choices.map((c, i) => {
@@ -189,7 +198,7 @@ class Overlay {
       veil.remove(); this.picker = undefined; onPick(choices[sel].id);
     };
     const keys = (e: KeyboardEvent) => {
-      if (['1', '2', '3'].includes(e.key) && +e.key <= choices.length) select(+e.key - 1);
+      if (['1', '2', '3', '4', '5'].includes(e.key) && +e.key <= choices.length) select(+e.key - 1);
       else if (e.key === 'ArrowLeft' || e.key === 'a') select(sel <= 0 ? choices.length - 1 : sel - 1);
       else if (e.key === 'ArrowRight' || e.key === 'd') select((sel + 1) % choices.length);
       else return;

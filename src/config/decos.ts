@@ -2,7 +2,7 @@
  * Deko-Objekte aus dem Natur-Tileset (Kachel-Koordinaten, 16 px).
  * body: Kollisionsrechteck in Pixeln relativ zur linken oberen Ecke des Bildes (leer = begehbar).
  */
-export interface DecoDef { tx: number; ty: number; w: number; h: number; body?: [number, number, number, number]; tex?: 'nature' | 'element' | 'house'; cut?: boolean }
+export interface DecoDef { tx: number; ty: number; w: number; h: number; body?: [number, number, number, number]; tex?: 'nature' | 'element' | 'house' | 'desert'; cut?: boolean }
 
 export const DECOS: Record<string, DecoDef> = {
   tree_round: { tx: 0, ty: 0, w: 2, h: 2, body: [9, 22, 14, 8] },
@@ -39,6 +39,21 @@ export const DECOS: Record<string, DecoDef> = {
   koralle: { tx: 4, ty: 14, w: 1, h: 1, body: [2, 5, 12, 10] },
   koralle_gross: { tx: 7, ty: 14, w: 2, h: 2, body: [3, 8, 26, 20] },
   klippe: { tx: 17, ty: 10, w: 3, h: 3, body: [3, 14, 42, 32] },
+  // Wueste (Land 4)
+  palme: { tx: 10, ty: 10, w: 2, h: 2, body: [9, 20, 14, 10], tex: 'desert' },
+  palme2: { tx: 12, ty: 10, w: 2, h: 2, body: [9, 20, 14, 10], tex: 'desert' },
+  palmen: { tx: 10, ty: 4, w: 4, h: 3, body: [6, 30, 52, 14], tex: 'desert' },
+  lehmhaus: { tx: 0, ty: 0, w: 3, h: 3, body: [2, 18, 44, 28], tex: 'desert' },
+  lehmhaus2: { tx: 3, ty: 0, w: 3, h: 3, body: [2, 18, 44, 28], tex: 'desert' },
+  sphinx: { tx: 0, ty: 6, w: 2, h: 3, body: [2, 18, 28, 28], tex: 'desert' },
+  loewe: { tx: 0, ty: 9, w: 2, h: 3, body: [2, 18, 28, 28], tex: 'desert' },
+  steppe: { tx: 8, ty: 9, w: 1, h: 1, body: [2, 6, 12, 9], tex: 'desert', cut: true },
+  spross: { tx: 9, ty: 9, w: 1, h: 1, tex: 'desert', cut: true },
+  topf_rot: { tx: 6, ty: 11, w: 1, h: 1, body: [2, 6, 12, 9], tex: 'desert' },
+  topf: { tx: 7, ty: 11, w: 1, h: 1, body: [2, 6, 12, 9], tex: 'desert' },
+  schaedel_kuh: { tx: 16, ty: 11, w: 1, h: 1, tex: 'desert' },
+  knochen: { tx: 17, ty: 11, w: 1, h: 1, tex: 'desert' },
+  knochen2: { tx: 19, ty: 11, w: 1, h: 1, tex: 'desert' },
   // Haeuser und Schrein aus dem Haus-Tileset
   house_orange: { tx: 0, ty: 0, w: 4, h: 3, body: [2, 18, 60, 28], tex: 'house' },
   house_beige: { tx: 4, ty: 0, w: 4, h: 3, body: [2, 18, 60, 28], tex: 'house' },
